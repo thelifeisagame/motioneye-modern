@@ -61,6 +61,7 @@ class ConfigHandler(BaseHandler):
             'streaming_framerate',
             'streaming_server_resize',
             'go2rtc_enabled',
+            'go2rtc_mode',
             'url',  # only for simple mjpeg cameras
         }
     )
@@ -344,6 +345,7 @@ class ConfigHandler(BaseHandler):
             old_normal_username = old_main_config.get('@normal_username')
             old_lang = old_main_config.get('@lang')
             old_go2rtc_url = old_main_config.get('@go2rtc_url', '')
+            old_go2rtc_mode = old_main_config.get('@go2rtc_mode', 'auto')
 
             main_config = config.main_ui_to_dict(ui_config)
             main_config.setdefault('camera', old_main_config.get('camera', []))
@@ -375,8 +377,11 @@ class ConfigHandler(BaseHandler):
             if normal_username != old_normal_username or normal_password is not None:
                 logging.debug('surveillance credentials changed')
 
-            if main_config.get('@go2rtc_url', '') != old_go2rtc_url:
-                logging.debug('go2rtc URL changed, reload needed')
+            if (
+                main_config.get('@go2rtc_url', '') != old_go2rtc_url
+                or main_config.get('@go2rtc_mode', 'auto') != old_go2rtc_mode
+            ):
+                logging.debug('go2rtc settings changed, reload needed')
                 reload = True
 
             return {'reload': reload, 'restart': restart}

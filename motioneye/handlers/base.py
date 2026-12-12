@@ -16,15 +16,17 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import os
 from secrets import token_hex
 from time import time
 
 from tornado.concurrent import Future
 from tornado.web import HTTPError, RequestHandler, StaticFileHandler
 
-from motioneye import VERSION, config, template
+from motioneye import VERSION, config, settings, template
 from motioneye.settings import NORMAL_SESSION_EXPIRY_HOURS
 from motioneye.utils.authstate import verify_hmac_signature
 
@@ -38,6 +40,30 @@ _CSP = (
     "img-src 'self' http: https:; media-src 'self' blob: mediastream:; "
     "object-src 'none'; base-uri 'none'"
 )
+
+
+def _compute_asset_version() -> str:
+    """Build a cache-busting token from VERSION + key frontend asset hashes."""
+    digest = hashlib.sha256()
+    digest.update(VERSION.encode('utf-8'))
+    for rel in (
+        'css/ui.css',
+        'css/main.css',
+        'js/theme.js',
+        'js/ui.js',
+        'js/webrtc.js',
+        'js/main.js',
+    ):
+        path = os.path.join(settings.STATIC_PATH, rel)
+        try:
+            with open(path, 'rb') as f:
+                digest.update(f.read())
+        except OSError:
+            pass
+    return f'{VERSION}-{digest.hexdigest()[:10]}'
+
+
+_ASSET_VERSION: str = _compute_asset_version()
 
 # In-memory session store for browser session authentication
 # Format: session_id -> {'user': role, 'expires': timestamp}
@@ -178,6 +204,7 @@ class BaseHandler(RequestHandler):
         self.set_header('Content-Security-Policy', _CSP)
 
         context.setdefault('version', VERSION)
+        context.setdefault('asset_version', _ASSET_VERSION)
 
         content = template.render(template_name, **context)
         self.finish(content)

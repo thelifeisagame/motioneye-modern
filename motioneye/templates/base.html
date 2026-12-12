@@ -10,14 +10,14 @@
             <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         {% endblock %}
         <title>{% block title %}{% endblock %}</title>
-        <script src="{{static_path}}js/theme.js?v={{version}}"></script>
+        <script src="{{static_path}}js/theme.js?v={{asset_version|default(version)}}"></script>
         {% block style %}
             <link rel="shortcut icon" href="{{static_path}}img/motioneye-logo.svg">
             <link rel="apple-touch-icon" href="{{static_path}}img/motioneye-logo.svg">
             <link rel="manifest" href="{{static_path}}../manifest.json?v={{version}}">
         {% endblock %}
         {% block script %}
-            <script defer src="{{static_path}}js/jquery.min.js?v={{version}}"></script>
+            <script defer src="{{static_path}}js/jquery.min.js?v={{asset_version|default(version)}}"></script>
         {% endblock %}
     </head>
     <body>

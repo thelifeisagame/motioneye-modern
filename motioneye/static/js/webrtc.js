@@ -4,6 +4,7 @@
     var INITIAL_RETRY_MS = 5000;
     var MAX_RETRY_MS = 30000;
     var ICE_GATHER_TIMEOUT_MS = 1200;
+    var WEBRTC_CONNECT_TIMEOUT_MS = 4500;
     var DISCONNECT_GRACE_MS = 3500;
 
     function waitForIceGathering(pc, timeoutMs) {
@@ -39,14 +40,17 @@
         var videoEl = frameEl.querySelector('video.camera-webrtc');
         var cameraId = cameraConfig.id;
         var basePath = (options && options.basePath) || '/';
+        var mode = (cameraConfig && cameraConfig.go2rtc_mode) || 'auto';
 
         var pc = null;
         var mediaStream = null;
         var stopped = false;
         var active = false;
+        var currentTransport = null; /* 'webrtc' | 'proxy' | null */
         var hasAudio = false;
         var retryDelay = INITIAL_RETRY_MS;
         var retryTimer = null;
+        var connectTimer = null;
         var disconnectTimer = null;
         var fpsTimer = null;
         var lastFrames = 0;
@@ -56,6 +60,10 @@
             if (retryTimer) {
                 clearTimeout(retryTimer);
                 retryTimer = null;
+            }
+            if (connectTimer) {
+                clearTimeout(connectTimer);
+                connectTimer = null;
             }
             if (disconnectTimer) {
                 clearTimeout(disconnectTimer);
@@ -67,7 +75,11 @@
             }
         }
 
-        function closePeer() {
+        function closeMedia() {
+            if (connectTimer) {
+                clearTimeout(connectTimer);
+                connectTimer = null;
+            }
             if (disconnectTimer) {
                 clearTimeout(disconnectTimer);
                 disconnectTimer = null;
@@ -93,6 +105,10 @@
                 try {
                     videoEl.pause();
                     videoEl.srcObject = null;
+                    if (videoEl.getAttribute('src')) {
+                        videoEl.removeAttribute('src');
+                        videoEl.load();
+                    }
                 }
                 catch (e) {
                     /* ignore video cleanup errors */
@@ -133,14 +149,15 @@
             }, 1000);
         }
 
-        function triggerFallback(reason) {
+        function fallbackToMjpeg(reason) {
             if (stopped) {
                 return;
             }
             var wasActive = active;
             active = false;
+            currentTransport = null;
             hasAudio = false;
-            closePeer();
+            closeMedia();
             notifyAudio();
 
             if (options && options.onFallback) {
@@ -153,7 +170,7 @@
                 retryTimer = setTimeout(function () {
                     retryTimer = null;
                     if (!stopped) {
-                        connect();
+                        startPreferred();
                     }
                 }, delay);
             }
@@ -169,41 +186,101 @@
         }
 
         function onVideoPlaying() {
-            if (stopped || !pc) {
+            if (stopped || !currentTransport) {
                 return;
             }
             active = true;
             retryDelay = INITIAL_RETRY_MS;
+            if (connectTimer) {
+                clearTimeout(connectTimer);
+                connectTimer = null;
+            }
             if (disconnectTimer) {
                 clearTimeout(disconnectTimer);
                 disconnectTimer = null;
             }
+            if (currentTransport === 'proxy') {
+                /* Allow user to unmute proxied MP4 stream if camera carries audio */
+                hasAudio = true;
+            }
             onVideoMetadata();
             if (options && options.onActive) {
-                options.onActive();
+                options.onActive(currentTransport);
             }
             notifyAudio();
             startFpsMonitor();
+        }
+
+        function onVideoError() {
+            if (stopped) {
+                return;
+            }
+            if (currentTransport === 'proxy') {
+                fallbackToMjpeg('Proxy MP4 stream error');
+            }
         }
 
         if (videoEl) {
             videoEl.addEventListener('loadedmetadata', onVideoMetadata);
             videoEl.addEventListener('resize', onVideoMetadata);
             videoEl.addEventListener('playing', onVideoPlaying);
+            videoEl.addEventListener('error', onVideoError);
         }
 
-        function connect() {
+        function connectProxyMp4() {
+            if (stopped || !videoEl) {
+                return;
+            }
+            closeMedia();
+            active = false;
+            currentTransport = 'proxy';
+            hasAudio = false;
+
+            var streamUrl = basePath + 'webrtc/' + cameraId + '/stream/?_=' + Date.now();
+            videoEl.src = streamUrl;
+            var playPromise = videoEl.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(function () {
+                    videoEl.muted = true;
+                    notifyAudio();
+                    videoEl.play().catch(function () {});
+                });
+            }
+
+            /* If the proxied stream never starts playing, fall back to MJPEG */
+            connectTimer = setTimeout(function () {
+                connectTimer = null;
+                if (!stopped && currentTransport === 'proxy' && !active) {
+                    fallbackToMjpeg('Proxy MP4 connect timeout');
+                }
+            }, 12000);
+        }
+
+        function handleWebRtcFailure(reason) {
+            if (stopped) {
+                return;
+            }
+            if (mode === 'auto') {
+                connectProxyMp4();
+            }
+            else {
+                fallbackToMjpeg(reason);
+            }
+        }
+
+        function connectWebRtc() {
             if (stopped || !videoEl) {
                 return;
             }
             if (typeof window.RTCPeerConnection !== 'function') {
-                if (options && options.onFallback) {
-                    options.onFallback('WebRTC unsupported', false);
-                }
+                handleWebRtcFailure('WebRTC unsupported');
                 return;
             }
 
-            closePeer();
+            closeMedia();
+            active = false;
+            currentTransport = 'webrtc';
+            hasAudio = false;
 
             var localPc;
             try {
@@ -212,12 +289,20 @@
                 });
             }
             catch (e) {
-                triggerFallback('PeerConnection init failed');
+                handleWebRtcFailure('PeerConnection init failed');
                 return;
             }
 
             pc = localPc;
             mediaStream = new window.MediaStream();
+
+            /* Fast failover to HTTP/MP4 proxy if WebRTC ICE is blocked (e.g. remote reverse proxy) */
+            connectTimer = setTimeout(function () {
+                connectTimer = null;
+                if (!stopped && pc === localPc && !active) {
+                    handleWebRtcFailure('WebRTC ICE timeout');
+                }
+            }, WEBRTC_CONNECT_TIMEOUT_MS);
 
             localPc.addTransceiver('video', {direction: 'recvonly'});
             localPc.addTransceiver('audio', {direction: 'recvonly'});
@@ -239,7 +324,6 @@
                 var playPromise = videoEl.play();
                 if (playPromise && typeof playPromise.catch === 'function') {
                     playPromise.catch(function () {
-                        /* autoplay fallback: keep muted and retry */
                         videoEl.muted = true;
                         notifyAudio();
                         videoEl.play().catch(function () {});
@@ -255,7 +339,7 @@
                 var connState = localPc.connectionState;
 
                 if (iceState === 'failed' || iceState === 'closed' || connState === 'failed' || connState === 'closed') {
-                    triggerFallback('WebRTC connection failed');
+                    handleWebRtcFailure('WebRTC connection failed');
                 }
                 else if (iceState === 'disconnected' || connState === 'disconnected') {
                     if (!disconnectTimer) {
@@ -266,7 +350,7 @@
                                  localPc.iceConnectionState === 'failed' ||
                                  localPc.connectionState === 'disconnected' ||
                                  localPc.connectionState === 'failed')) {
-                                triggerFallback('WebRTC disconnected');
+                                handleWebRtcFailure('WebRTC disconnected');
                             }
                         }, DISCONNECT_GRACE_MS);
                     }
@@ -327,21 +411,32 @@
                 })
                 .catch(function (err) {
                     if (!stopped && pc === localPc) {
-                        triggerFallback(err && err.message ? err.message : 'WebRTC signaling error');
+                        handleWebRtcFailure(err && err.message ? err.message : 'WebRTC signaling error');
                     }
                 });
+        }
+
+        function startPreferred() {
+            if (mode === 'proxy') {
+                connectProxyMp4();
+            }
+            else {
+                connectWebRtc();
+            }
         }
 
         function stop() {
             stopped = true;
             active = false;
+            currentTransport = null;
             hasAudio = false;
             clearTimers();
-            closePeer();
+            closeMedia();
             if (videoEl) {
                 videoEl.removeEventListener('loadedmetadata', onVideoMetadata);
                 videoEl.removeEventListener('resize', onVideoMetadata);
                 videoEl.removeEventListener('playing', onVideoPlaying);
+                videoEl.removeEventListener('error', onVideoError);
             }
         }
 
@@ -361,7 +456,7 @@
         var controller = {
             start: function () {
                 stopped = false;
-                connect();
+                startPreferred();
             },
             stop: stop,
             toggleMute: toggleMute,
@@ -373,6 +468,9 @@
             },
             hasAudio: function () {
                 return hasAudio;
+            },
+            getTransport: function () {
+                return currentTransport;
             }
         };
 

@@ -60,15 +60,18 @@ Utilisez directement [`docker/docker-compose.yml`](docker/docker-compose.yml) (d
 
 ---
 
-## 3. Configurer WebRTC avec votre conteneur go2rtc sur Unraid
+## 3. Configurer WebRTC / Proxy avec votre conteneur go2rtc sur Unraid
 
 1. Dans motionEye, ouvrez le menu **Paramètres** (icône menu en haut à gauche) → **Paramètres généraux**.
-2. Dans **go2rtc URL**, saisissez l'adresse de votre serveur go2rtc (ex. `http://192.168.1.10:1984` ou `http://go2rtc:1984` si les deux conteneurs partagent un réseau Docker personnalisé).
-3. Cliquez sur **Tester go2rtc** pour vérifier la connexion et voir les flux détectés, puis cliquez sur **Appliquer**.
-4. Sélectionnez une caméra, ouvrez la section **WebRTC (go2rtc)**, activez l'interrupteur, puis cliquez sur **Choisir un flux go2rtc** (ou tapez le nom exact du flux dans `go2rtc.yaml`) et cliquez sur **Appliquer**.
-5. La caméra passe immédiatement en **WebRTC** (badge vert `WebRTC` + bouton son/muet si la caméra a un flux audio). Si go2rtc devient injoignable, motionEye bascule automatiquement sur le flux MJPEG classique et retente WebRTC en arrière-plan.
+2. Dans **go2rtc URL**, saisissez l'adresse locale de votre serveur go2rtc (ex. `http://192.168.1.10:1984` ou `http://go2rtc:1984` si les deux conteneurs partagent un réseau Docker personnalisé).
+3. Choisissez le **Mode go2rtc** :
+   - **Auto (recommandé)** : utilise **WebRTC** en local (latence ~0,2 s), et bascule automatiquement sur le **Proxy HTTP/MP4 intégré** quand vous accédez depuis Internet via votre reverse proxy (**aucun port go2rtc à exposer !**).
+   - **Proxy motionEye** : passe toujours par le proxy HTTP/MP4 de motionEye (idéal si vous accédez principalement depuis l'extérieur via HTTPS sans exposer go2rtc).
+   - **WebRTC direct uniquement** : utilise uniquement WebRTC (puis MJPEG si indisponible).
+4. Cliquez sur **Tester go2rtc** pour vérifier la connexion et voir les flux détectés, puis cliquez sur **Appliquer**.
+5. Sélectionnez une caméra, ouvrez la section **WebRTC (go2rtc)**, activez l'interrupteur, puis cliquez sur **Choisir un flux go2rtc** (ou tapez le nom exact du flux dans `go2rtc.yaml`) et cliquez sur **Appliquer**.
 
-> **Astuce réseau Unraid :** vérifiez que le port WebRTC de votre conteneur **go2rtc** (`8555` TCP/UDP) est bien exposé (ou que go2rtc tourne en mode `Host` / avec `webrtc.candidates` configuré dans `go2rtc.yaml`) afin que votre navigateur puisse établir la connexion média directe.
+> **Exposition sur Internet sans exposer go2rtc :** seul le port web de motionEye (`8765`, derrière votre reverse proxy HTTPS comme Nginx Proxy Manager / Swag / Traefik) doit être exposé. Les ports de go2rtc (`1984` et `8555`) restent **strictement privés sur votre réseau local**. En mode `Auto` ou `Proxy motionEye`, le flux vidéo H.264 + audio est relayé de façon authentifiée par motionEye.
 
 ---
 

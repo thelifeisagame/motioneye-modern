@@ -173,6 +173,7 @@ _NOT_SETTINGS = {
     'disk_total',
     'disk_used',
     'id',
+    'go2rtc_mode',
     'smb_shares',
 }
 _NOT_DEFAULT = {

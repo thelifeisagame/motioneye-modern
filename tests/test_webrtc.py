@@ -35,17 +35,21 @@ class Go2RtcConfigTest(TestCase):
                 'admin_username': 'admin',
                 'normal_username': 'user',
                 'lang': 'fr',
-                'go2rtc_url': 'http://192.168.1.50:1984/',
+                'go2rtc_url': '192.168.1.50:1984/',
+                'go2rtc_mode': 'proxy',
             }
         )
         self.assertEqual('http://192.168.1.50:1984', main_dict['@go2rtc_url'])
+        self.assertEqual('proxy', main_dict['@go2rtc_mode'])
 
         config.set_main(main_dict)
         config.invalidate()
 
         self.assertEqual('http://192.168.1.50:1984', config.get_go2rtc_url())
+        self.assertEqual('proxy', config.get_go2rtc_mode())
         ui = config.main_dict_to_ui(config.get_main())
         self.assertEqual('http://192.168.1.50:1984', ui['go2rtc_url'])
+        self.assertEqual('proxy', ui['go2rtc_mode'])
 
     def test_simple_mjpeg_go2rtc_fields(self):
         prev = {
@@ -198,3 +202,47 @@ class WebRtcHandlerTest(HandlerTestCase):
         self.assertEqual('http://192.168.1.10:1984/api/webrtc?src=entree', called_req.url)
         self.assertEqual('POST', called_req.method)
         self.assertEqual('application/sdp', called_req.headers['Content-Type'])
+
+    def test_stream_proxy_requires_authentication(self):
+        response = self.fetch('/webrtc/1/stream/')
+        self.assertEqual(403, response.code)
+
+    def test_stream_proxy_relays_mp4_bytes(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        received_paths = []
+
+        class FakeGo2Rtc(BaseHTTPRequestHandler):
+            def do_GET(self):
+                received_paths.append(self.path)
+                self.send_response(200)
+                self.send_header('Content-Type', 'video/mp4')
+                self.end_headers()
+                self.wfile.write(b'\x00\x00\x00\x18ftypmp42FAKE_MP4_DATA')
+
+            def log_message(self, format, *args):
+                pass
+
+        server = HTTPServer(('127.0.0.1', 0), FakeGo2Rtc)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        try:
+            _FAKE_CAMERA_CONFIG['@admin_only'] = False
+            _FAKE_CAMERA_CONFIG['@go2rtc_enabled'] = True
+            _FAKE_CAMERA_CONFIG['@go2rtc_stream'] = 'entree'
+            cookie = self.make_session_cookie('normal')
+
+            with patch('motioneye.config.get_go2rtc_url', return_value=f'http://127.0.0.1:{port}'):
+                response = self.fetch('/webrtc/1/stream/', headers={'Cookie': cookie})
+
+            self.assertEqual(200, response.code)
+            self.assertEqual('video/mp4', response.headers.get('Content-Type'))
+            self.assertEqual('no', response.headers.get('X-Accel-Buffering'))
+            self.assertEqual(b'\x00\x00\x00\x18ftypmp42FAKE_MP4_DATA', response.body)
+            self.assertEqual(['/api/stream.mp4?src=entree'], received_paths)
+        finally:
+            server.shutdown()
+            server.server_close()

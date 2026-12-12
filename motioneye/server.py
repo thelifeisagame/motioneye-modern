@@ -194,7 +194,7 @@ handler_mapping: Sequence[tuple] = [
     ),
     (r'^/config/(?P<op>add|list|backup|restore|reorder)/?$', ConfigHandler),
     (r'^/webrtc/streams/?$', WebRtcHandler),
-    (r'^/webrtc/(?P<camera_id>\d+)/offer/?$', WebRtcHandler),
+    (r'^/webrtc/(?P<camera_id>\d+)/(?P<op>offer|stream)/?$', WebRtcHandler),
     (r'^/picture/(?P<camera_id>\d+)/(?P<op>current|list|frame)/?$', PictureHandler),
     (
         r'^/picture/(?P<camera_id>\d+)/(?P<op>download|preview|delete)/(?P<filename>.+?)/?$',

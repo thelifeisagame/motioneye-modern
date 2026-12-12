@@ -535,7 +535,7 @@ function initUI() {
         if (!value) {
             return true;
         }
-        if (!/^https?:\/\/.+/.test(value)) {
+        if (value.indexOf('://') >= 0 && !/^https?:\/\/.+/.test(value)) {
             return 'URL go2rtc invalide (doit commencer par http:// ou https://)';
         }
         return true;
@@ -1934,7 +1934,8 @@ function mainUi2Dict() {
         'admin_username': $('#adminUsernameEntry').val(),
         'normal_username': $('#normalUsernameEntry').val(),
         'lang': $('#langSelect').val(),
-        'go2rtc_url': $('#go2rtcUrlEntry').val().trim()
+        'go2rtc_url': $('#go2rtcUrlEntry').val().trim(),
+        'go2rtc_mode': $('#go2rtcModeSelect').val() || 'auto'
     };
 
     if ($('#adminPasswordEntry').val() !== '*****') {
@@ -1972,6 +1973,7 @@ function dict2MainUi(dict) {
 
     $('#clientSecretEntry').val(dict['_client_secret'] || '');
     $('#go2rtcUrlEntry').val(dict['go2rtc_url'] || '');
+    $('#go2rtcModeSelect').val(dict['go2rtc_mode'] || 'auto');
 
     updateConfigUI();
 }
@@ -5171,21 +5173,27 @@ function addCameraFrameUi(cameraConfig) {
         showCameraOverlay();
     });
 
-    /* go2rtc WebRTC session with automatic MJPEG fallback */
+    /* go2rtc WebRTC / Proxy MP4 session with automatic MJPEG fallback */
     if (cameraConfig['go2rtc_enabled'] && window.MotionEyeWebRTC) {
         var webrtcSession = window.MotionEyeWebRTC.create(cameraFrameDiv[0], cameraConfig, {
             basePath: basePath,
-            onActive: function () {
+            onActive: function (transport) {
                 cameraFrameDiv.addClass('webrtc-active');
                 cameraProgress.removeClass('visible');
                 cameraPlaceholder.css('opacity', '0');
-                streamBadge.removeClass('fallback').addClass('webrtc').text('WebRTC');
-                cameraFpsSpan.text('WebRTC');
+                if (transport === 'proxy') {
+                    streamBadge.removeClass('fallback webrtc').addClass('proxy').text('go2rtc Proxy');
+                    cameraFpsSpan.text('go2rtc Proxy');
+                }
+                else {
+                    streamBadge.removeClass('fallback proxy').addClass('webrtc').text('WebRTC');
+                    cameraFpsSpan.text('WebRTC');
+                }
                 updateLayout();
             },
             onFallback: function () {
                 cameraFrameDiv.removeClass('webrtc-active');
-                streamBadge.removeClass('webrtc').addClass('fallback').text('MJPEG');
+                streamBadge.removeClass('webrtc proxy').addClass('fallback').text('MJPEG');
                 audioToggleButton.removeClass('visible unmuted');
                 updateLayout();
             },
@@ -6103,41 +6111,82 @@ $(document).ready(function () {
     });
 
     /* go2rtc test & stream picker handlers */
+    function setGo2rtcTestStatus(state, text) {
+        var box = $('#go2rtcTestStatus');
+        box.removeClass('hidden pending success error');
+        if (!text) {
+            box.addClass('hidden').text('');
+            return;
+        }
+        box.addClass(state).text(text);
+    }
+
     function fetchGo2rtcStreams(customUrl, onResult) {
         var endpoint = basePath + 'webrtc/streams/';
         if (customUrl) {
             endpoint += '?url=' + encodeURIComponent(customUrl);
         }
-        ajax('GET', endpoint, null, function (data) {
-            if (data == null || data.error) {
-                onResult(null, (data && data.error) || 'Impossible de contacter go2rtc');
-                return;
+        ajax(
+            'GET',
+            endpoint,
+            null,
+            function (data) {
+                if (data == null || data.error) {
+                    onResult(null, (data && data.error) || 'Impossible de contacter go2rtc');
+                    return;
+                }
+                var streams = Array.isArray(data.streams) ? data.streams : [];
+                var datalist = $('#go2rtcStreamsList');
+                datalist.empty();
+                streams.forEach(function (name) {
+                    datalist.append($('<option>').attr('value', name));
+                });
+                onResult(streams, null);
+            },
+            function (xhr) {
+                var msg = 'Impossible de contacter go2rtc';
+                if (xhr && xhr.responseJSON && xhr.responseJSON.error) {
+                    msg = xhr.responseJSON.error;
+                }
+                else if (xhr && xhr.status) {
+                    msg = 'Erreur HTTP ' + xhr.status;
+                }
+                onResult(null, msg);
             }
-            var streams = Array.isArray(data.streams) ? data.streams : [];
-            var datalist = $('#go2rtcStreamsList');
-            datalist.empty();
-            streams.forEach(function (name) {
-                datalist.append($('<option>').attr('value', name));
-            });
-            onResult(streams, null);
-        });
+        );
     }
+
+    $('#go2rtcUrlEntry').on('input', function () {
+        setGo2rtcTestStatus('', '');
+        pushMainConfig();
+    });
+    $('#go2rtcStreamEntry').on('input', function () {
+        pushCameraConfig();
+    });
 
     $('#testGo2rtcButton').on('click', function () {
         var url = $('#go2rtcUrlEntry').val().trim();
         if (!url) {
-            showErrorMessage('Veuillez saisir l\'URL de votre serveur go2rtc (ex: http://192.168.1.10:1984)');
+            var emptyMsg = 'Saisissez l\'URL go2rtc (ex: http://192.168.1.10:1984)';
+            setGo2rtcTestStatus('error', emptyMsg);
+            showErrorMessage(emptyMsg);
             return;
         }
+        setGo2rtcTestStatus('pending', 'Connexion à go2rtc...');
         fetchGo2rtcStreams(url, function (streams, err) {
             if (err) {
+                setGo2rtcTestStatus('error', 'Erreur : ' + err);
                 showErrorMessage('go2rtc : ' + err);
             }
             else if (streams.length === 0) {
-                showPopupMessage('go2rtc connecté (aucun flux configuré pour le moment)', 'info');
+                var zeroMsg = 'Connecté à go2rtc (0 flux configuré)';
+                setGo2rtcTestStatus('success', zeroMsg);
+                showPopupMessage(zeroMsg, 'info');
             }
             else {
-                showPopupMessage('go2rtc connecté — ' + streams.length + ' flux : ' + streams.slice(0, 6).join(', '), 'info');
+                var okMsg = 'Connecté — ' + streams.length + ' flux : ' + streams.slice(0, 5).join(', ');
+                setGo2rtcTestStatus('success', okMsg);
+                showPopupMessage(okMsg, 'info');
             }
         });
     });

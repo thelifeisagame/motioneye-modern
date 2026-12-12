@@ -13,11 +13,15 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import asyncio
+import base64
 import json
 import logging
+import ssl
 from urllib.parse import quote, urlparse
 
 from tornado.httpclient import AsyncHTTPClient, HTTPRequest
+from tornado.iostream import StreamClosedError
 from tornado.web import HTTPError
 
 from motioneye import config
@@ -25,24 +29,97 @@ from motioneye.handlers.base import BaseHandler
 
 __all__ = ('WebRtcHandler',)
 
-_GO2RTC_TIMEOUT = 12
+_GO2RTC_TIMEOUT = 10
+_STREAM_CHUNK_SIZE = 65536
 
 
 def _validate_go2rtc_url(raw_url: str) -> str:
-    url = str(raw_url or '').strip().rstrip('/')
+    url = config.normalize_go2rtc_url(raw_url)
     if not url:
         return ''
 
     parsed = urlparse(url)
-    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc or not parsed.hostname:
         raise HTTPError(400, 'invalid go2rtc URL (must start with http:// or https://)')
 
     return url
 
 
+async def _read_chunked(reader: asyncio.StreamReader):
+    """Yield decoded chunks from an HTTP/1.1 Transfer-Encoding: chunked body."""
+    while True:
+        size_line = await reader.readline()
+        if not size_line:
+            return
+        size_str = size_line.strip().split(b';', 1)[0]
+        if not size_str:
+            continue
+        chunk_size = int(size_str, 16)
+        if chunk_size == 0:
+            return
+        remaining = chunk_size
+        while remaining > 0:
+            data = await reader.read(min(remaining, _STREAM_CHUNK_SIZE))
+            if not data:
+                return
+            remaining -= len(data)
+            yield data
+        # trailing CRLF after chunk payload
+        await reader.readline()
+
+
 class WebRtcHandler(BaseHandler):
+    def initialize(self) -> None:
+        self._client_closed = False
+        self._upstream_writer: asyncio.StreamWriter | None = None
+
+    def on_connection_close(self) -> None:
+        self._client_closed = True
+        writer = self._upstream_writer
+        if writer is not None:
+            self._upstream_writer = None
+            try:
+                writer.close()
+            except Exception:
+                pass
+
+    def _authorize_camera_go2rtc(self, camera_id: int) -> tuple[str, str]:
+        if camera_id not in config.get_camera_ids():
+            raise HTTPError(404, 'no such camera')
+
+        camera_config = config.get_camera(camera_id)
+        if not camera_config:
+            raise HTTPError(404, 'no such camera')
+
+        if camera_config.get('@admin_only') and self.current_user != 'admin':
+            raise HTTPError(403, 'admin-only camera')
+
+        if not camera_config.get('@go2rtc_enabled'):
+            raise HTTPError(400, 'go2rtc WebRTC is not enabled for this camera')
+
+        stream_name = str(camera_config.get('@go2rtc_stream', '') or '').strip()
+        if not stream_name:
+            raise HTTPError(400, 'go2rtc stream name is not configured')
+
+        go2rtc_url = _validate_go2rtc_url(config.get_go2rtc_url())
+        if not go2rtc_url:
+            raise HTTPError(400, 'go2rtc server URL is not configured')
+
+        return go2rtc_url, stream_name
+
+    async def get(self, camera_id=None, op=None) -> None:
+        if op == 'stream' and camera_id is not None:
+            await self._proxy_mp4_stream(int(camera_id))
+            return
+
+        if camera_id is None and op is None:
+            await self._list_streams()
+            return
+
+        raise HTTPError(400, 'unknown operation')
+
     @BaseHandler.auth(admin=True)
-    async def get(self, camera_id=None) -> None:
+    async def _list_streams(self) -> None:
         """List available streams from the configured go2rtc server."""
         raw_url = self.get_argument('url', None)
         if raw_url is None:
@@ -77,9 +154,7 @@ class WebRtcHandler(BaseHandler):
             return
 
         if response.code >= 400:
-            self.finish_json(
-                {'error': f'go2rtc returned HTTP {response.code}'}
-            )
+            self.finish_json({'error': f'go2rtc returned HTTP {response.code}'})
             return
 
         try:
@@ -97,34 +172,110 @@ class WebRtcHandler(BaseHandler):
         self.finish_json({'streams': streams, 'count': len(streams)})
 
     @BaseHandler.auth()
-    async def post(self, camera_id=None) -> None:
+    async def _proxy_mp4_stream(self, camera_id: int) -> None:
+        """Proxy go2rtc fragmented MP4 stream through motionEye (no go2rtc ports exposed)."""
+        go2rtc_url, stream_name = self._authorize_camera_go2rtc(camera_id)
+        parsed = urlparse(go2rtc_url)
+        use_ssl = parsed.scheme == 'https'
+        host = parsed.hostname
+        port = parsed.port or (443 if use_ssl else 80)
+        base_path = parsed.path.rstrip('/')
+        req_path = f'{base_path}/api/stream.mp4?src={quote(stream_name, safe="")}'
+
+        logging.debug(f'proxying go2rtc MP4 stream for camera {camera_id} from {host}:{port}{req_path}')
+
+        try:
+            ssl_ctx = ssl.create_default_context() if use_ssl else None
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port, ssl=ssl_ctx),
+                timeout=_GO2RTC_TIMEOUT,
+            )
+        except Exception as e:
+            logging.warning(f'go2rtc MP4 connect failed for camera {camera_id}: {e}')
+            raise HTTPError(502, f'could not reach go2rtc: {e}')
+
+        self._upstream_writer = writer
+
+        try:
+            headers = [
+                f'GET {req_path} HTTP/1.1',
+                f'Host: {parsed.netloc}',
+                'User-Agent: motionEye-Modern',
+                'Connection: close',
+            ]
+            if parsed.username is not None:
+                creds = f'{parsed.username}:{parsed.password or ""}'.encode('utf-8')
+                b64 = base64.b64encode(creds).decode('ascii')
+                headers.append(f'Authorization: Basic {b64}')
+            raw_req = ('\r\n'.join(headers) + '\r\n\r\n').encode('utf-8')
+            writer.write(raw_req)
+            await writer.drain()
+
+            status_line = await asyncio.wait_for(reader.readline(), timeout=_GO2RTC_TIMEOUT)
+            if not status_line:
+                raise HTTPError(502, 'empty response from go2rtc')
+
+            parts = status_line.decode('latin-1', errors='replace').strip().split(' ', 2)
+            status_code = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 502
+
+            resp_headers: dict[str, str] = {}
+            while True:
+                line = await asyncio.wait_for(reader.readline(), timeout=_GO2RTC_TIMEOUT)
+                if not line or line in (b'\r\n', b'\n'):
+                    break
+                decoded = line.decode('latin-1', errors='replace').strip()
+                if ':' in decoded:
+                    k, v = decoded.split(':', 1)
+                    resp_headers[k.strip().lower()] = v.strip()
+
+            if status_code >= 400:
+                raise HTTPError(502, f'go2rtc stream returned HTTP {status_code}')
+
+            self.set_header('Content-Type', resp_headers.get('content-type', 'video/mp4'))
+            self.set_header('Cache-Control', 'no-store, no-cache, must-revalidate')
+            self.set_header('X-Accel-Buffering', 'no')
+
+            is_chunked = 'chunked' in resp_headers.get('transfer-encoding', '').lower()
+            if is_chunked:
+                async for chunk in _read_chunked(reader):
+                    if self._client_closed:
+                        break
+                    self.write(chunk)
+                    await self.flush()
+            else:
+                while not self._client_closed:
+                    chunk = await reader.read(_STREAM_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    self.write(chunk)
+                    await self.flush()
+
+            if not self._client_closed and not self._finished:
+                self.finish()
+        except StreamClosedError:
+            logging.debug(f'client disconnected from go2rtc MP4 stream for camera {camera_id}')
+        except HTTPError:
+            raise
+        except Exception as e:
+            logging.warning(f'go2rtc MP4 stream error for camera {camera_id}: {e}')
+            if not self._headers_written and not self._finished:
+                raise HTTPError(502, f'go2rtc stream error: {e}')
+        finally:
+            self._upstream_writer = None
+            try:
+                writer.close()
+                await writer.wait_closed()
+            except Exception:
+                pass
+
+    @BaseHandler.auth()
+    async def post(self, camera_id=None, op=None) -> None:
         """Proxy a WebRTC SDP offer to go2rtc and return the SDP answer."""
-        if camera_id is None:
-            raise HTTPError(400, 'camera_id is required')
+        if camera_id is None or op != 'offer':
+            raise HTTPError(400, 'unknown operation')
 
         cid = int(camera_id)
-        if cid not in config.get_camera_ids():
-            raise HTTPError(404, 'no such camera')
-
-        camera_config = config.get_camera(cid)
-        if not camera_config:
-            raise HTTPError(404, 'no such camera')
-
-        if camera_config.get('@admin_only') and self.current_user != 'admin':
-            self.set_status(403)
-            self.finish_json({'error': 'admin-only camera'})
-            return
-
-        if not camera_config.get('@go2rtc_enabled'):
-            raise HTTPError(400, 'go2rtc WebRTC is not enabled for this camera')
-
-        stream_name = str(camera_config.get('@go2rtc_stream', '') or '').strip()
-        if not stream_name:
-            raise HTTPError(400, 'go2rtc stream name is not configured')
-
-        go2rtc_url = _validate_go2rtc_url(config.get_go2rtc_url())
-        if not go2rtc_url:
-            raise HTTPError(400, 'go2rtc server URL is not configured')
+        go2rtc_url, stream_name = self._authorize_camera_go2rtc(cid)
 
         # Parse incoming SDP offer (accepts JSON {"type":"offer","sdp":"..."} or raw application/sdp)
         content_type = self.request.headers.get('Content-Type', '').lower()
@@ -180,7 +331,6 @@ class WebRtcHandler(BaseHandler):
             )
             return
 
-        # go2rtc returns raw SDP (201/200) for application/sdp, or JSON {"type":"answer","sdp":"..."}
         resp_ct = response.headers.get('Content-Type', '').lower()
         answer_sdp = ''
         if 'application/json' in resp_ct or resp_text.lstrip().startswith('{'):

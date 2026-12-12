@@ -889,6 +889,50 @@
         }
       }
     },
+    "/webrtc/{camera_id}/stream/": {
+      "get": {
+        "summary": "Proxy go2rtc fragmented MP4 stream",
+        "tags": [
+          "Cameras"
+        ],
+        "description": "Proxies go2rtc's `/api/stream.mp4` fragmented MP4 stream through motionEye so remote clients behind an HTTPS reverse proxy can watch live video + audio without exposing any go2rtc ports.",
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fragmented MP4 live video/audio stream.",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "go2rtc is not enabled or configured for this camera."
+          },
+          "403": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Camera not found."
+          },
+          "502": {
+            "description": "go2rtc server unreachable or returned an error."
+          }
+        }
+      }
+    },
     "/config/{camera_id}/get/": {
       "get": {
         "summary": "Get a camera's settings",

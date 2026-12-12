@@ -426,6 +426,7 @@ def get_main(as_lines: bool = False) -> dict | list:
             '@client_secret',
             '@camera_order',
             '@go2rtc_url',
+            '@go2rtc_mode',
         ],
     )
 
@@ -532,14 +533,32 @@ def _camera_config_file_id(name: str) -> float:
     return int(_match.group(1)) if _match else float('inf')
 
 
+def normalize_go2rtc_url(raw_url: str) -> str:
+    url = str(raw_url or '').strip().rstrip('/')
+    if not url:
+        return ''
+    if '://' not in url:
+        url = 'http://' + url
+    return url
+
+
 def get_go2rtc_url() -> str:
     """Return the normalized global go2rtc base URL from motion.conf."""
     config_file_path = os.path.join(settings.CONF_PATH, _MAIN_CONFIG_FILE_NAME)
     if _main_config_cache is None and not os.path.exists(config_file_path):
         return ''
 
-    url = str(get_main().get('@go2rtc_url', '') or '').strip().rstrip('/')
-    return url
+    return normalize_go2rtc_url(get_main().get('@go2rtc_url', ''))
+
+
+def get_go2rtc_mode() -> str:
+    """Return the go2rtc streaming transport mode ('auto', 'proxy', or 'webrtc')."""
+    config_file_path = os.path.join(settings.CONF_PATH, _MAIN_CONFIG_FILE_NAME)
+    if _main_config_cache is None and not os.path.exists(config_file_path):
+        return 'auto'
+
+    mode = str(get_main().get('@go2rtc_mode', 'auto') or 'auto').strip().lower()
+    return mode if mode in ('auto', 'proxy', 'webrtc') else 'auto'
 
 
 def get_camera_order() -> list[int]:
@@ -1166,7 +1185,11 @@ def main_ui_to_dict(ui: dict) -> dict:
         data['@lang'] = ui['lang']
 
     if 'go2rtc_url' in ui:
-        data['@go2rtc_url'] = str(ui.get('go2rtc_url') or '').strip().rstrip('/')
+        data['@go2rtc_url'] = normalize_go2rtc_url(ui.get('go2rtc_url') or '')
+
+    if 'go2rtc_mode' in ui:
+        mode = str(ui.get('go2rtc_mode') or 'auto').strip().lower()
+        data['@go2rtc_mode'] = mode if mode in ('auto', 'proxy', 'webrtc') else 'auto'
 
     return data
 
@@ -1190,7 +1213,9 @@ def main_dict_to_ui(data: dict) -> dict:
         ui['normal_password'] = ''
 
     ui['_client_secret'] = data.get('@client_secret', '')
-    ui['go2rtc_url'] = str(data.get('@go2rtc_url', '') or '').strip().rstrip('/')
+    ui['go2rtc_url'] = normalize_go2rtc_url(data.get('@go2rtc_url', ''))
+    mode = str(data.get('@go2rtc_mode', 'auto') or 'auto').strip().lower()
+    ui['go2rtc_mode'] = mode if mode in ('auto', 'proxy', 'webrtc') else 'auto'
 
     return ui
 
@@ -2028,6 +2053,7 @@ def motion_camera_dict_to_ui(data: dict) -> dict:
         'streaming_motion': int(data['stream_motion']),
         'go2rtc_enabled': bool(data.get('@go2rtc_enabled', False)),
         'go2rtc_stream': str(data.get('@go2rtc_stream', '') or '').strip(),
+        'go2rtc_mode': get_go2rtc_mode(),
         # still images
         'still_images': False,
         'capture_mode': 'motion-triggered',
@@ -2510,6 +2536,7 @@ def simple_mjpeg_camera_dict_to_ui(data: dict) -> dict:
         'admin_only': data.get('@admin_only', False),
         'go2rtc_enabled': bool(data.get('@go2rtc_enabled', False)),
         'go2rtc_stream': str(data.get('@go2rtc_stream', '') or '').strip(),
+        'go2rtc_mode': get_go2rtc_mode(),
     }
 
     # action commands
