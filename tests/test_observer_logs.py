@@ -203,3 +203,57 @@ class ObserverLogHandlerTest(HandlerTestCase):
             self.assertEqual('Chrome / Android', entries[0]['device'])
         finally:
             settings.traduction = orig_trad
+
+    def test_multi_instance_session_cookies_are_isolated_by_host_port(self):
+        from http.cookies import SimpleCookie
+
+        r1 = self.fetch(
+            '/login/',
+            method='POST',
+            body=json.dumps({'username': 'admin', 'password': 'adminpass'}),
+            headers={
+                'Content-Type': 'application/json',
+                'Host': '192.168.1.10:8765',
+            },
+        )
+        r2 = self.fetch(
+            '/login/',
+            method='POST',
+            body=json.dumps({'username': 'admin', 'password': 'adminpass'}),
+            headers={
+                'Content-Type': 'application/json',
+                'Host': '192.168.1.10:8766',
+            },
+        )
+        self.assertEqual(200, r1.code)
+        self.assertEqual(200, r2.code)
+
+        c1 = SimpleCookie()
+        c1.load(r1.headers.get('Set-Cookie', ''))
+        c2 = SimpleCookie()
+        c2.load(r2.headers.get('Set-Cookie', ''))
+
+        name1 = next(iter(c1.keys()))
+        name2 = next(iter(c2.keys()))
+        self.assertTrue(name1.startswith('user_'))
+        self.assertTrue(name2.startswith('user_'))
+        self.assertNotEqual(name1, name2)
+
+        # Sending both cookies together authenticates cleanly on :8765
+        both = f'{name1}={c1[name1].value}; {name2}={c2[name2].value}'
+        check1 = self.fetch(
+            '/login/',
+            headers={'Cookie': both, 'Host': '192.168.1.10:8765'},
+        )
+        self.assertEqual(200, check1.code)
+
+        # Logging out of :8765 only clears name1, leaving name2 untouched
+        logout1 = self.fetch(
+            '/logout/',
+            method='POST',
+            body='',
+            headers={'Cookie': both, 'Host': '192.168.1.10:8765'},
+        )
+        self.assertEqual(200, logout1.code)
+        self.assertIn(name1 + '=', logout1.headers.get('Set-Cookie', ''))
+        self.assertNotIn(name2 + '=', logout1.headers.get('Set-Cookie', ''))

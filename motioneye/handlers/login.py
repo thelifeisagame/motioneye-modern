@@ -30,7 +30,12 @@ from argon2.exceptions import InvalidHash, VerificationError, VerifyMismatchErro
 from tornado.httputil import HTTPServerRequest
 
 from motioneye import config
-from motioneye.handlers.base import BaseHandler, create_session, session_expiry_seconds
+from motioneye.handlers.base import (
+    BaseHandler,
+    create_session,
+    get_session_cookie_name,
+    session_expiry_seconds,
+)
 from motioneye.settings import TRUSTED_PROXIES
 from motioneye.utils import accesslog
 from motioneye.utils.authstate import (
@@ -311,7 +316,7 @@ class LoginHandler(BaseHandler):
 
         session_id = create_session(user_type)
         self.set_signed_cookie(
-            'user',
+            get_session_cookie_name(self),
             session_id,
             expires_days=(
                 session_expiry_seconds(user_type) / 86400 if remember_me else None

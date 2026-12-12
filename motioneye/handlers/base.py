@@ -78,8 +78,34 @@ def session_expiry_seconds(user_type: str) -> int:
     return _SESSION_EXPIRY_SECONDS
 
 
+def get_session_cookie_name(handler: RequestHandler | None = None) -> str:
+    """Return a session cookie name scoped to this instance and host:port.
+
+    Browsers share HTTP cookies across all ports of the same IP/hostname.
+    Deriving a per-instance cookie name from @client_secret + request Host
+    prevents multiple motionEye containers on the same Unraid host from
+    overwriting each other's session cookies.
+    """
+    try:
+        secret = ''
+        if config._main_config_cache is not None:
+            secret = str(config._main_config_cache.get('@client_secret') or '')
+        elif os.path.exists(os.path.join(settings.CONF_PATH, 'motion.conf')):
+            secret = str(config.get_main().get('@client_secret') or '')
+        if secret:
+            host = ''
+            if handler is not None and getattr(handler, 'request', None) is not None:
+                host = str(getattr(handler.request, 'host', '') or '').strip().lower()
+            seed = f'{secret}:{host}' if host else secret
+            suffix = hashlib.sha256(seed.encode('utf-8')).hexdigest()[:10]
+            return f'user_{suffix}'
+    except Exception:
+        pass
+    return 'user'
+
+
 def get_session_id(handler: RequestHandler):
-    """Return the session id from the signed "user" cookie.
+    """Return the session id from the signed session cookie.
 
     Tornado rejects signed cookies older than 31 days by default, while the
     surveillance user session can last longer, so the cookie is accepted as
@@ -89,7 +115,11 @@ def get_session_id(handler: RequestHandler):
     max_age_days = (
         max(session_expiry_seconds('admin'), session_expiry_seconds('normal')) / 86400
     )
-    return handler.get_signed_cookie('user', max_age_days=max_age_days)
+    cookie_name = get_session_cookie_name(handler)
+    session_id = handler.get_signed_cookie(cookie_name, max_age_days=max_age_days)
+    if session_id is None and cookie_name != 'user':
+        session_id = handler.get_signed_cookie('user', max_age_days=max_age_days)
+    return session_id
 
 
 def create_session(user_type):

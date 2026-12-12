@@ -15,15 +15,20 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from motioneye.handlers.base import BaseHandler, get_session_id, invalidate_session
+from motioneye.handlers.base import (
+    BaseHandler,
+    get_session_cookie_name,
+    get_session_id,
+    invalidate_session,
+)
 
 __all__ = ('LogoutHandler',)
 
 
 class LogoutHandler(BaseHandler):
     def post(self) -> None:
-        # Clear the session cookie
-        self.clear_cookie('user')
+        # Clear only this instance's session cookie
+        self.clear_cookie(get_session_cookie_name(self))
 
         # Invalidate the session id stored in the secure cookie
         session_id = get_session_id(self)
