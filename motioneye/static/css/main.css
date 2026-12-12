@@ -180,8 +180,10 @@ div.button.icon.reorder-button {
 div.button.icon.settings-button,
 div.button.icon.logout-button,
 div.button.icon.rem-camera-button,
-div.button.icon.theme-toggle-button {
+div.button.icon.theme-toggle-button,
+div.button.icon.reorder-button {
     width: 32px;
+    padding: 0;
 }
 
 div.button.icon.settings-button:hover,
@@ -212,13 +214,6 @@ div.button.icon.rem-camera-button:hover {
 
 div.settings-top-bar.open div.button.rem-camera-button {
     display: inline-flex;
-}
-
-div.button.icon.reorder-button {
-    padding: 0 10px;
-    gap: 6px;
-    font-size: 0.8rem;
-    font-weight: 500;
 }
 
 div.button.icon.reorder-button.active {

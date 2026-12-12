@@ -5033,14 +5033,14 @@ function addCameraFrameUi(cameraConfig) {
                     '<div class="camera-progress"><img class="camera-progress"></div>' +
                 '</div>' +
                 '<div class="camera-reorder-bar">' +
-                    '<div class="button camera-reorder-btn camera-reorder-prev" title="Move earlier" aria-label="Move earlier">' +
+                    '<div class="button camera-reorder-btn camera-reorder-prev" title="Déplacer avant" aria-label="Déplacer avant">' +
                         '<svg class="reorder-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
                     '</div>' +
-                    '<div class="button icon mouse-effect move-camera" title="' + i18n.gettext("drag to move around") + '">' +
+                    '<div class="button icon mouse-effect move-camera" title="Glisser pour déplacer">' +
                         '<svg class="reorder-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1.5" fill="currentColor"></circle><circle cx="15" cy="6" r="1.5" fill="currentColor"></circle><circle cx="9" cy="12" r="1.5" fill="currentColor"></circle><circle cx="15" cy="12" r="1.5" fill="currentColor"></circle><circle cx="9" cy="18" r="1.5" fill="currentColor"></circle><circle cx="15" cy="18" r="1.5" fill="currentColor"></circle></svg>' +
                         '<span class="camera-order-badge">#1</span>' +
                     '</div>' +
-                    '<div class="button camera-reorder-btn camera-reorder-next" title="Move later" aria-label="Move later">' +
+                    '<div class="button camera-reorder-btn camera-reorder-next" title="Déplacer après" aria-label="Déplacer après">' +
                         '<svg class="reorder-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
                     '</div>' +
                 '</div>' +

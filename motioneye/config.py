@@ -1092,6 +1092,8 @@ def add_camera(device_details: dict) -> dict:
 
     if utils.is_local_motion_camera(camera_config):
         camera_config.setdefault('@motion_detection', False)
+        camera_config.setdefault('framerate', 15)
+        camera_config.setdefault('stream_maxrate', 15)
         _set_default_motion_camera(camera_id, camera_config)
 
         # go through the config conversion functions back and forth once

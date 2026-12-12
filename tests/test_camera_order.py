@@ -87,6 +87,8 @@ class CameraOrderConfigTest(TestCase):
             )
         self.assertFalse(cam['@motion_detection'])
         self.assertTrue(cam['pause'])
+        self.assertEqual(15, cam['framerate'])
+        self.assertEqual(15, cam['stream_maxrate'])
 
 
 class CameraOrderHandlerTest(HandlerTestCase):

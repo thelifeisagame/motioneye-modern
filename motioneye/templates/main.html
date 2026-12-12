@@ -59,7 +59,7 @@
                 {% if hostname %}<div class="hostname">{{hostname}}</div>{% endif %}
             </div>
             <div class="header-actions">
-                <div class="button icon reorder-button mouse-effect hidden" id="reorderModeButton" title="{{ _("Enable Reordering") }}" aria-label="{{ _("Enable Reordering") }}">
+                <div class="button icon reorder-button mouse-effect hidden" id="reorderModeButton" title="Réorganiser l'ordre des caméras" aria-label="Réorganiser l'ordre des caméras">
                     <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="5 9 2 12 5 15"></polyline>
                         <polyline points="9 5 12 2 15 5"></polyline>
@@ -68,9 +68,8 @@
                         <line x1="2" y1="12" x2="22" y2="12"></line>
                         <line x1="12" y1="2" x2="12" y2="22"></line>
                     </svg>
-                    <span class="header-action-label">{{ _("Enable Reordering") }}</span>
                 </div>
-                <div class="button icon theme-toggle-button mouse-effect" id="themeToggleButton" title="Toggle Dark / Light Theme" aria-label="Toggle Dark / Light Theme">
+                <div class="button icon theme-toggle-button mouse-effect" id="themeToggleButton" title="Changer le thème (Sombre / Clair)" aria-label="Changer le thème (Sombre / Clair)">
                     <svg class="nav-svg icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="5"></circle>
                         <line x1="12" y1="1" x2="12" y2="3"></line>
@@ -87,9 +86,8 @@
                     </svg>
                 </div>
                 <div class="logo">
-                    <a href="">
-                        <span class="logo-badge"><img class="logo" src="{{static_path}}img/motioneye-logo.svg?v={{asset_version|default(version)}}" alt="motionEye"></span>
-                        <span class="logo">motionEye</span>
+                    <a href="" title="Accueil">
+                        <span class="logo-badge"><img class="logo" src="{{static_path}}img/motioneye-logo.svg?v={{asset_version|default(version)}}" alt="Vidéosurveillance"></span>
                     </a>
                 </div>
             </div>
@@ -1397,11 +1395,11 @@
                     <line x1="2" y1="12" x2="22" y2="12"></line>
                     <line x1="12" y1="2" x2="12" y2="22"></line>
                 </svg>
-                <span class="reorder-banner-text" id="reorderBannerText">{{ _("when enabled, you will be able to move cameras around in the live view to your preferred order") }}</span>
+                <span class="reorder-banner-text" id="reorderBannerText">Mode réorganisation : glissez-déposez les caméras ou utilisez les flèches pour modifier l'ordre.</span>
             </div>
             <div class="reorder-banner-actions">
-                <div class="button reorder-banner-btn secondary" id="reorderResetButton">Reset</div>
-                <div class="button reorder-banner-btn primary" id="reorderDoneButton">{{ _("Bone") }}</div>
+                <div class="button reorder-banner-btn secondary" id="reorderResetButton">Réinitialiser</div>
+                <div class="button reorder-banner-btn primary" id="reorderDoneButton">Terminer</div>
             </div>
         </div>
         <div class="page-container"></div>
