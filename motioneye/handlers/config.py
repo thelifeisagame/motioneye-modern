@@ -130,6 +130,10 @@ class ConfigHandler(BaseHandler):
             await self.test(camera_id)
             return
 
+        if op == 'reorder':
+            self.reorder_cameras()
+            return
+
         raise HTTPError(400, 'unknown operation')
 
     @BaseHandler.auth(admin=True)
@@ -445,9 +449,15 @@ class ConfigHandler(BaseHandler):
     def finish_json_with_error(self, error_msg: str) -> None:
         self.finish_json({'error': error_msg})
 
+    def _sort_cameras_by_order(self, cameras: list) -> None:
+        order_index = {cid: idx for idx, cid in enumerate(config.get_camera_ids())}
+        cameras.sort(
+            key=lambda c: (order_index.get(c['id'], len(order_index)), c['id'])
+        )
+
     def check_finished(self, cameras: list, length: list) -> bool:
         if len(cameras) == length[0]:
-            cameras.sort(key=lambda c: c['id'])
+            self._sort_cameras_by_order(cameras)
             self.finish_json({'cameras': cameras})
             return True
         return False
@@ -643,8 +653,25 @@ class ConfigHandler(BaseHandler):
             ):
                 return
 
-        cameras.sort(key=lambda c: c['id'])
+        self._sort_cameras_by_order(cameras)
         self.finish_json({'cameras': cameras})
+
+    @BaseHandler.auth(admin=True)
+    def reorder_cameras(self) -> None:
+        logging.debug('reordering cameras')
+
+        try:
+            data = json.loads(self.request.body)
+        except Exception as e:
+            logging.error(f'could not decode json: {e}')
+            raise HTTPError(400, 'invalid json body')
+
+        order = data.get('camera_order') if isinstance(data, dict) else None
+        if not isinstance(order, list):
+            raise HTTPError(400, 'camera_order must be a list of camera IDs')
+
+        saved_order = config.set_camera_order(order)
+        self.finish_json({'camera_order': saved_order})
 
     async def _get_remote_config(self, local_config) -> utils.GetConfigResponse:
         if local_config.get('@enabled') or self.get_argument('force', None) == 'true':

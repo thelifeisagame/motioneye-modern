@@ -1,18 +1,20 @@
----
-version: "3.5"
 services:
   motioneye:
-    # ToDo: Change from unstable dev/edge to stable GitHub registry release and Docker registry release, once available
-    image: motioneyeproject/motioneye
-    # user: "1000:1000"  # run as this UID:GID instead of root, see README.md
-    # group_add:
-    #   - video
+    image: ghcr.io/thelifeisagame/motioneye-modern:latest
+    container_name: motioneye
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Paris
     ports:
-      - "8081:8081"
       - "8765:8765"
+      - "8081:8081"
     volumes:
+      - /etc/localtime:/etc/localtime:ro
       - etc_motioneye:/etc/motioneye
       - var_lib_motioneye:/var/lib/motioneye
+    # Decommentez pour utiliser une webcam USB locale :
+    # devices:
+    #   - /dev/video0:/dev/video0
 
 volumes:
   etc_motioneye:

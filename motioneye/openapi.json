@@ -685,6 +685,70 @@
         }
       }
     },
+    "/config/reorder/": {
+      "post": {
+        "summary": "Reorder cameras",
+        "tags": [
+          "Cameras"
+        ],
+        "description": "Persists the display order of cameras on the server so all connected browsers share the same order.\n\n**Requires the admin.**",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "camera_order"
+                ],
+                "properties": {
+                  "camera_order": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Ordered list of camera IDs."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The normalized camera order saved on the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "camera_order": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON body or missing `camera_order` list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/config/{camera_id}/get/": {
       "get": {
         "summary": "Get a camera's settings",

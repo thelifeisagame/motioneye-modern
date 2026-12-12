@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>motionEye-Modern</Name>
+  <Repository>ghcr.io/thelifeisagame/motioneye-modern:latest</Repository>
+  <Registry>https://ghcr.io</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/thelifeisagame/motioneye-modern/issues</Support>
+  <Project>https://github.com/thelifeisagame/motioneye-modern</Project>
+  <Overview>Fork modernise de motionEye : interface actuelle sombre/claire, reoganisation des cameras par glisser-deposer et boutons (sauvegardee cote serveur), tout en conservant 100% des fonctionnalites de motionEye.</Overview>
+  <Category>Security: HomeAutomation:</Category>
+  <WebUI>http://[IP]:[PORT:8765]/</WebUI>
+  <TemplateURL/>
+  <Icon>https://raw.githubusercontent.com/thelifeisagame/motioneye-modern/main/logo/motioneye-logo.png</Icon>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="Web UI Port" Target="8765" Default="8765" Mode="tcp" Description="Port de l'interface web motionEye" Type="Port" Display="always" Required="true" Mask="false">8765</Config>
+  <Config Name="Camera Stream Port" Target="8081" Default="8081" Mode="tcp" Description="Port optionnel de flux MJPEG direct pour la premiere camera" Type="Port" Display="advanced" Required="false" Mask="false">8081</Config>
+  <Config Name="Configuration" Target="/etc/motioneye" Default="/mnt/user/appdata/motioneye/config" Mode="rw" Description="Repertoire de configuration persistant (motion.conf, cameras, ordre des cameras)" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/motioneye/config</Config>
+  <Config Name="Media Storage" Target="/var/lib/motioneye" Default="/mnt/user/appdata/motioneye/media" Mode="rw" Description="Repertoire de stockage des enregistrements video et captures" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/motioneye/media</Config>
+  <Config Name="Localtime" Target="/etc/localtime" Default="/etc/localtime" Mode="ro" Description="Synchronisation de l'heure locale avec le serveur Unraid" Type="Path" Display="advanced" Required="false" Mask="false">/etc/localtime</Config>
+  <Config Name="Timezone" Target="TZ" Default="Europe/Paris" Mode="" Description="Fuseau horaire (ex: Europe/Paris)" Type="Variable" Display="always" Required="false" Mask="false">Europe/Paris</Config>
+</Container>

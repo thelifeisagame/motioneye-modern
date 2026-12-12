@@ -424,6 +424,7 @@ def get_main(as_lines: bool = False) -> dict | list:
             '@normal_password',
             '@relay_secret',
             '@client_secret',
+            '@camera_order',
         ],
     )
 
@@ -530,6 +531,67 @@ def _camera_config_file_id(name: str) -> float:
     return int(_match.group(1)) if _match else float('inf')
 
 
+def get_camera_order() -> list[int]:
+    """Return the persisted camera display order from motion.conf."""
+    config_file_path = os.path.join(settings.CONF_PATH, _MAIN_CONFIG_FILE_NAME)
+    if _main_config_cache is None and not os.path.exists(config_file_path):
+        return []
+
+    raw = get_main().get('@camera_order', '')
+    if not raw:
+        return []
+
+    tokens = raw if isinstance(raw, list) else str(raw).split(',')
+    order: list[int] = []
+    seen: set[int] = set()
+    for token in tokens:
+        token_str = str(token).strip()
+        if not token_str:
+            continue
+        try:
+            cid = int(token_str)
+        except ValueError:
+            continue
+        if cid > 0 and cid not in seen:
+            seen.add(cid)
+            order.append(cid)
+
+    return order
+
+
+def set_camera_order(order: list) -> list[int]:
+    """Persist camera display order in motion.conf and invalidate cache."""
+    global _camera_ids_cache
+
+    existing_ids = sorted(get_camera_ids())
+    existing_set = set(existing_ids)
+
+    normalized: list[int] = []
+    seen: set[int] = set()
+    for item in order:
+        if isinstance(item, bool):
+            continue
+        try:
+            cid = int(item)
+        except (TypeError, ValueError):
+            continue
+        if cid in existing_set and cid not in seen:
+            seen.add(cid)
+            normalized.append(cid)
+
+    for cid in existing_ids:
+        if cid not in seen:
+            normalized.append(cid)
+
+    main_config = get_main()
+    main_config['@camera_order'] = ','.join(str(cid) for cid in normalized)
+    set_main(main_config)
+
+    _camera_ids_cache = None
+
+    return normalized
+
+
 def get_camera_ids() -> list:
     global _camera_ids_cache
     if _camera_ids_cache is not None:
@@ -563,6 +625,13 @@ def get_camera_ids() -> list:
     for camera_id in camera_ids:
         if get_camera(camera_id):
             filtered_camera_ids.append(camera_id)
+
+    saved_order = get_camera_order()
+    if saved_order:
+        order_index = {cid: idx for idx, cid in enumerate(saved_order)}
+        filtered_camera_ids.sort(
+            key=lambda cid: (order_index.get(cid, len(order_index)), cid)
+        )
 
     _camera_ids_cache = filtered_camera_ids
 
@@ -1029,6 +1098,13 @@ def rem_camera(camera_id: int) -> None:
     cameras = [t for t in cameras if t != camera_config_name]
 
     main_config['camera'] = cameras
+    if '@camera_order' in main_config and main_config['@camera_order']:
+        remaining_order = [
+            cid for cid in get_camera_order() if cid != camera_id
+        ]
+        main_config['@camera_order'] = ','.join(
+            str(cid) for cid in remaining_order
+        )
 
     set_main(main_config)
 

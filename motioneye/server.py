@@ -191,7 +191,7 @@ handler_mapping: Sequence[tuple] = [
         r'^/config/(?P<camera_id>\d+)/(?P<op>get|set|rem|test|authorize|credentials)/?$',
         ConfigHandler,
     ),
-    (r'^/config/(?P<op>add|list|backup|restore)/?$', ConfigHandler),
+    (r'^/config/(?P<op>add|list|backup|restore|reorder)/?$', ConfigHandler),
     (r'^/picture/(?P<camera_id>\d+)/(?P<op>current|list|frame)/?$', PictureHandler),
     (
         r'^/picture/(?P<camera_id>\d+)/(?P<op>download|preview|delete)/(?P<filename>.+?)/?$',

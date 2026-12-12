@@ -756,8 +756,7 @@ function initUI() {
         savePrefs();
     });
     $('#cameraOrderControlsSwitch').on('change', function () {
-        var handles = getPageContainer().find('.move-camera');
-        handles.css('display', !this.checked || handles.length < 2 ? 'none' : 'block');
+        setReorderMode(this.checked);
     });
 
     /* various change handlers */
@@ -1156,9 +1155,9 @@ function updateLayout() {
         let paddingWidth = (frame.outerWidth(true) - image.width()) || 0;
 
         /* the available window height */
-        let heightOffset = 5; /* some padding */
+        let heightOffset = 12; /* some padding */
         if (!fullScreenMode && !isSingleView()) {
-            heightOffset += 50; /* top bar */
+            heightOffset += 56; /* top bar */
         }
         let windowHeight = $(window).height() - heightOffset;
 
@@ -1172,7 +1171,7 @@ function updateLayout() {
         let maxWidth = windowWidth;
         let pageContainer = getPageContainer();
         if (pageContainer.hasClass('stretched') && windowWidth > 1200) {
-            maxWidth *= 0.6; /* opened settings panel occupies 40% of the window width */
+            maxWidth -= 440; /* opened settings drawer occupies 440px */
         }
         if (width > maxWidth) {
             width = ''; /* page container width already at its maximum */
@@ -1190,6 +1189,9 @@ function updateLayout() {
 }
 
 function showCameraOverlay() {
+    if ($('#reorderModeButton').hasClass('active')) {
+        return;
+    }
     getCameraFrames().find('div.camera-overlay').css('display', '');
     /* the action buttons could not be measured while the overlay was hidden */
     getCameraFrames().each(function () {
@@ -1490,6 +1492,7 @@ function openSettings(cameraId) {
     var pageContainer = getPageContainer();
     pageContainer.addClass('stretched');
     $('div.settings-top-bar').addClass('open').removeClass('closed');
+    $('#reorderBanner').addClass('shifted');
 
     if (isSingleView()) {
         pageContainer.addClass('single-cam-edit');
@@ -1512,6 +1515,7 @@ function closeSettings() {
     var pageContainer = getPageContainer();
     pageContainer.removeClass('stretched');
     $('div.settings-top-bar').removeClass('open').addClass('closed');
+    $('#reorderBanner').removeClass('shifted');
 
     if (isSingleView()) {
         pageContainer.removeClass('single-cam-edit');
@@ -3458,16 +3462,131 @@ function getCameraIds() {
     }).toArray();
 }
 
-/* update the camera order from the full list before filtering the view */
+/* update the camera order from the full list returned by the server */
 function updateCameraOrder(cameras) {
     if (!cameras.length) {
         return; /* nothing to position */
     }
 
-    var ids = cameras.map(function (camera) {return camera.id;}).sort(function (a, b) {return a - b;});
-    var known = cameraOrder.filter(function (id) {return ids.indexOf(id) >= 0;});
+    var serverIds = cameras.map(function (camera) {return camera.id;});
+    cameraOrder = serverIds.slice();
+}
 
-    cameraOrder = known.concat(ids.filter(function (id) {return known.indexOf(id) < 0;}));
+function syncCameraSelectOrder() {
+    var cameraSelect = $('#cameraSelect');
+    if (!cameraSelect.length) {
+        return;
+    }
+
+    var selectedVal = cameraSelect.val();
+    var addOption = cameraSelect.find('option[value="add"]').detach();
+    var optionsById = {};
+    cameraSelect.find('option').each(function () {
+        optionsById[String(this.value)] = $(this).detach();
+    });
+
+    cameraOrder.forEach(function (id) {
+        var key = String(id);
+        if (optionsById[key]) {
+            cameraSelect.append(optionsById[key]);
+            delete optionsById[key];
+        }
+    });
+
+    Object.keys(optionsById).forEach(function (key) {
+        cameraSelect.append(optionsById[key]);
+    });
+
+    if (addOption.length) {
+        cameraSelect.append(addOption);
+    }
+
+    if (selectedVal != null) {
+        cameraSelect.val(selectedVal);
+    }
+}
+
+function updateReorderBadges() {
+    var frames = getPageContainer().children('div.camera-frame');
+    var total = frames.length;
+    frames.each(function (idx) {
+        var $frame = $(this);
+        $frame.find('span.camera-order-badge').text('#' + (idx + 1));
+        $frame.find('.camera-reorder-prev').toggleClass('disabled', idx === 0);
+        $frame.find('.camera-reorder-next').toggleClass('disabled', idx === total - 1);
+    });
+}
+
+function updateReorderButtonVisibility() {
+    var hasMultiple = getCameraIds().length >= 2 && !isSingleView() && !fullScreenMode;
+    $('#reorderModeButton').toggleClass('hidden', !hasMultiple);
+    if (!hasMultiple) {
+        setReorderMode(false);
+    }
+}
+
+function setReorderMode(enabled) {
+    var frames = getPageContainer().children('div.camera-frame');
+    var active = Boolean(enabled) && frames.length >= 2;
+
+    var switchEl = $('#cameraOrderControlsSwitch')[0];
+    if (switchEl && switchEl.checked !== active) {
+        switchEl.checked = active;
+        if (switchEl.update) {
+            switchEl.update();
+        }
+    }
+
+    frames.toggleClass('reorder-mode', active);
+    $('#reorderModeButton').toggleClass('active', active);
+    $('#reorderBanner').toggleClass('hidden', !active);
+
+    if (active) {
+        hideCameraOverlay();
+        updateReorderBadges();
+    }
+}
+
+function persistCameraOrder() {
+    savePrefs();
+    syncCameraSelectOrder();
+
+    if (isAdmin()) {
+        ajax('POST', basePath + 'config/reorder/', {'camera_order': cameraOrder}, function (data) {
+            if (data == null || data.error) {
+                showErrorMessage(data && data.error);
+            }
+            else if (Array.isArray(data.camera_order)) {
+                cameraOrder = data.camera_order.slice();
+                savePrefs();
+            }
+        });
+    }
+}
+
+function moveCameraByOffset(cameraId, delta) {
+    var frames = getPageContainer().children('div.camera-frame').get();
+    var visibleIds = frames.map(function (f) {return f.config.id;});
+    var visibleIdx = visibleIds.indexOf(cameraId);
+    var targetVisibleIdx = visibleIdx + delta;
+
+    if (visibleIdx < 0 || targetVisibleIdx < 0 || targetVisibleIdx >= visibleIds.length) {
+        return;
+    }
+
+    var targetId = visibleIds[targetVisibleIdx];
+    var sourceOrderIdx = cameraOrder.indexOf(cameraId);
+    var targetOrderIdx = cameraOrder.indexOf(targetId);
+
+    if (sourceOrderIdx < 0 || targetOrderIdx < 0) {
+        return;
+    }
+
+    cameraOrder.splice(sourceOrderIdx, 1);
+    cameraOrder.splice(targetOrderIdx, 0, cameraId);
+
+    reorderCameraFrames();
+    persistCameraOrder();
 }
 
 function reorderCameraFrames() {
@@ -3477,6 +3596,7 @@ function reorderCameraFrames() {
     }));
 
     cameraFramesCached = null; /* refresh the cached frame order */
+    updateReorderBadges();
 }
 
 
@@ -4875,7 +4995,18 @@ function addCameraFrameUi(cameraConfig) {
                     '<img class="camera">' +
                     '<div class="camera-progress"><img class="camera-progress"></div>' +
                 '</div>' +
-                '<div class="button icon mouse-effect move-camera" title="' + i18n.gettext("drag to move around") + '"></div>' +
+                '<div class="camera-reorder-bar">' +
+                    '<div class="button camera-reorder-btn camera-reorder-prev" title="Move earlier" aria-label="Move earlier">' +
+                        '<svg class="reorder-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
+                    '</div>' +
+                    '<div class="button icon mouse-effect move-camera" title="' + i18n.gettext("drag to move around") + '">' +
+                        '<svg class="reorder-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1.5" fill="currentColor"></circle><circle cx="15" cy="6" r="1.5" fill="currentColor"></circle><circle cx="9" cy="12" r="1.5" fill="currentColor"></circle><circle cx="15" cy="12" r="1.5" fill="currentColor"></circle><circle cx="9" cy="18" r="1.5" fill="currentColor"></circle><circle cx="15" cy="18" r="1.5" fill="currentColor"></circle></svg>' +
+                        '<span class="camera-order-badge">#1</span>' +
+                    '</div>' +
+                    '<div class="button camera-reorder-btn camera-reorder-next" title="Move later" aria-label="Move later">' +
+                        '<svg class="reorder-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
+                    '</div>' +
+                '</div>' +
                 '<div class="camera-overlay">' +
                     '<div class="camera-overlay-top">' +
                         '<div class="camera-top-row">' +
@@ -5029,13 +5160,26 @@ function addCameraFrameUi(cameraConfig) {
     /* fade in */
     cameraFrameDiv.animate({'opacity': 1}, 100);
 
+    /* camera frame reordering by prev/next buttons */
+    cameraFrameDiv.find('.camera-reorder-prev').on('click', function (e) {
+        e.stopPropagation();
+        moveCameraByOffset(cameraId, -1);
+    });
+    cameraFrameDiv.find('.camera-reorder-next').on('click', function (e) {
+        e.stopPropagation();
+        moveCameraByOffset(cameraId, 1);
+    });
+    cameraFrameDiv.find('.camera-reorder-bar').on('click', function (e) {
+        e.stopPropagation();
+    });
+
     /* camera frame reordering by drag & drop */
     cameraFrameDiv[0].querySelector('.move-camera').onpointerdown = function (e) {
         if (!e.isPrimary || e.button !== 0) {
             return;
         }
 
-        var sourceFrame = this.parentElement; /* dragged camera frame */
+        var sourceFrame = this.closest('.camera-frame'); /* dragged camera frame */
         var startRect = sourceFrame.getBoundingClientRect(); /* frame position at drag start */
         var baseRect = startRect; /* current position without the drag transform */
         var lastX = e.clientX; /* last pointer x position */
@@ -5046,7 +5190,7 @@ function addCameraFrameUi(cameraConfig) {
         sourceFrame.classList.add('dragging');
         e.preventDefault();
 
-        /* remeasure the frame after swapping or scrolling */
+        /* remeasure the frame after moving or scrolling */
         function rebase() {
             sourceFrame.style.transform = 'none';
             baseRect = sourceFrame.getBoundingClientRect();
@@ -5081,15 +5225,17 @@ function addCameraFrameUi(cameraConfig) {
                     hovered = null;
                 }
 
-                /* clear the target after leaving it so re-entering swaps again */
+                /* move the dragged camera into the hovered slot */
                 if (hovered && hovered.config.id !== currentTargetId) {
-                    var sourceIndex = cameraOrder.indexOf(sourceFrame.config.id); /* dragged frame position */
+                    var sourceIndex = cameraOrder.indexOf(sourceFrame.config.id);
                     var hoveredIndex = cameraOrder.indexOf(hovered.config.id);
-                    cameraOrder[sourceIndex] = hovered.config.id;
-                    cameraOrder[hoveredIndex] = sourceFrame.config.id;
-                    reorderCameraFrames();
-                    rebase();
-                    moved = true;
+                    if (sourceIndex >= 0 && hoveredIndex >= 0) {
+                        cameraOrder.splice(sourceIndex, 1);
+                        cameraOrder.splice(hoveredIndex, 0, sourceFrame.config.id);
+                        reorderCameraFrames();
+                        rebase();
+                        moved = true;
+                    }
                 }
                 currentTargetId = hovered ? hovered.config.id : null;
 
@@ -5106,7 +5252,7 @@ function addCameraFrameUi(cameraConfig) {
             sourceFrame.style.transform = '';
 
             if (moved) {
-                savePrefs();
+                persistCameraOrder();
             }
         }
 
@@ -5117,7 +5263,7 @@ function addCameraFrameUi(cameraConfig) {
 
     /* any top button exits reorder mode */
     cameraFrameDiv.find('.camera-top-button').on('click', function () {
-        $('#cameraOrderControlsSwitch').prop('checked', false).trigger('change');
+        setReorderMode(false);
     });
 
     /* add the top buttons handlers */
@@ -5417,7 +5563,8 @@ function recreateCameraFrames(cameras) {
 
         reorderCameraFrames();
 
-        $('#cameraOrderControlsSwitch').prop('checked', false).trigger('change');
+        setReorderMode(false);
+        updateReorderButtonVisibility();
         updateConfigUI();
 
         var query = splitUrl().params;
@@ -5547,6 +5694,7 @@ function doSingleViewCamera(cameraId) {
     $('div.footer').addClass('single-cam');
 
     updateCameraTopButtonState();
+    updateReorderButtonVisibility();
     updateLayout();
 }
 
@@ -5578,6 +5726,7 @@ function doExitSingleViewCamera() {
     singleViewCameraId = null;
 
     updateCameraTopButtonState();
+    updateReorderButtonVisibility();
     updateLayout();
 }
 
@@ -5827,6 +5976,29 @@ $(document).ready(function () {
         else {
             openSettings();
         }
+    });
+
+    /* theme toggle */
+    if (window.motionEyeTheme) {
+        window.motionEyeTheme.apply(window.motionEyeTheme.get());
+    }
+    $('#themeToggleButton').on('click', function () {
+        if (window.motionEyeTheme) {
+            window.motionEyeTheme.toggle();
+        }
+    });
+
+    /* header reorder mode toggle & banner controls */
+    $('#reorderModeButton').on('click', function () {
+        setReorderMode(!$(this).hasClass('active'));
+    });
+    $('#reorderDoneButton').on('click', function () {
+        setReorderMode(false);
+    });
+    $('#reorderResetButton').on('click', function () {
+        cameraOrder.sort(function (a, b) {return a - b;});
+        reorderCameraFrames();
+        persistCameraOrder();
     });
 
     initUI();

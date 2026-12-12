@@ -31,18 +31,66 @@
     <div class="header">
         <div class="header-container">
             <div class="settings-top-bar closed">
-                <div class="button icon settings-button mouse-effect" title="{{ _("agordojn")}}"></div>
-                <div class="button icon logout-button mouse-effect" title="{{ _("ŝanĝi uzanton")}}"></div>
+                <div class="button icon settings-button mouse-effect" title="{{ _("agordojn")}}" aria-label="{{ _("agordojn")}}">
+                    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </div>
+                <div class="button icon logout-button mouse-effect" title="{{ _("ŝanĝi uzanton")}}" aria-label="{{ _("ŝanĝi uzanton")}}">
+                    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </div>
                 <select class="styled{% if not add_remove_cameras %} hidden{% endif %}" id="cameraSelect"></select>
-                <div class="button icon rem-camera-button mouse-effect{% if not add_remove_cameras %} hidden{% endif %}" id="remCameraButton" title="{{ _("forigi kameraon")}}"></div>
+                <div class="button icon rem-camera-button mouse-effect{% if not add_remove_cameras %} hidden{% endif %}" id="remCameraButton" title="{{ _("forigi kameraon")}}" aria-label="{{ _("forigi kameraon")}}">
+                    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                        <path d="M10 11v6"></path>
+                        <path d="M14 11v6"></path>
+                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                    </svg>
+                </div>
                 <div class="button apply-button" id="applyButton">{{ _("Apliki")}}</div>
                 {% if hostname %}<div class="hostname">{{hostname}}</div>{% endif %}
             </div>
-            <div class="logo">
-                <a href="">
-                    <span class="logo">motionEye</span>
-                    <img class="logo" src="{{static_path}}img/motioneye-logo.svg">
-                </a>
+            <div class="header-actions">
+                <div class="button icon reorder-button mouse-effect hidden" id="reorderModeButton" title="{{ _("Enable Reordering") }}" aria-label="{{ _("Enable Reordering") }}">
+                    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="5 9 2 12 5 15"></polyline>
+                        <polyline points="9 5 12 2 15 5"></polyline>
+                        <polyline points="15 19 12 22 9 19"></polyline>
+                        <polyline points="19 9 22 12 19 15"></polyline>
+                        <line x1="2" y1="12" x2="22" y2="12"></line>
+                        <line x1="12" y1="2" x2="12" y2="22"></line>
+                    </svg>
+                    <span class="header-action-label">{{ _("Enable Reordering") }}</span>
+                </div>
+                <div class="button icon theme-toggle-button mouse-effect" id="themeToggleButton" title="Toggle Dark / Light Theme" aria-label="Toggle Dark / Light Theme">
+                    <svg class="nav-svg icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="nav-svg icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </div>
+                <div class="logo">
+                    <a href="">
+                        <span class="logo-badge"><img class="logo" src="{{static_path}}img/motioneye-logo.svg" alt="motionEye"></span>
+                        <span class="logo">motionEye</span>
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -1288,6 +1336,23 @@
             </div>
         </div>
         <img class="background-logo" src="{{static_path}}img/motioneye-logo.svg">
+        <div class="reorder-banner hidden" id="reorderBanner">
+            <div class="reorder-banner-info">
+                <svg class="reorder-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="5 9 2 12 5 15"></polyline>
+                    <polyline points="9 5 12 2 15 5"></polyline>
+                    <polyline points="15 19 12 22 9 19"></polyline>
+                    <polyline points="19 9 22 12 19 15"></polyline>
+                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                    <line x1="12" y1="2" x2="12" y2="22"></line>
+                </svg>
+                <span class="reorder-banner-text" id="reorderBannerText">{{ _("when enabled, you will be able to move cameras around in the live view to your preferred order") }}</span>
+            </div>
+            <div class="reorder-banner-actions">
+                <div class="button reorder-banner-btn secondary" id="reorderResetButton">Reset</div>
+                <div class="button reorder-banner-btn primary" id="reorderDoneButton">{{ _("Bone") }}</div>
+            </div>
+        </div>
         <div class="page-container"></div>
         <div class="footer">
             <div class="copyright-note">copyright &copy; <a href="https://github.com/orgs/motioneye-project/people" target="_blank" rel="noopener">The motionEye Team</a></div>
