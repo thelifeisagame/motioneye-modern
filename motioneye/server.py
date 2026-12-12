@@ -44,6 +44,7 @@ from motioneye.handlers.openapi import OpenApiHandler
 from motioneye.handlers.picture import PictureHandler
 from motioneye.handlers.power import PowerHandler
 from motioneye.handlers.relay_event import RelayEventHandler
+from motioneye.handlers.webrtc import WebRtcHandler
 from motioneye.utils import authstate
 
 _PID_FILE = 'motioneye.pid'
@@ -192,6 +193,8 @@ handler_mapping: Sequence[tuple] = [
         ConfigHandler,
     ),
     (r'^/config/(?P<op>add|list|backup|restore|reorder)/?$', ConfigHandler),
+    (r'^/webrtc/streams/?$', WebRtcHandler),
+    (r'^/webrtc/(?P<camera_id>\d+)/offer/?$', WebRtcHandler),
     (r'^/picture/(?P<camera_id>\d+)/(?P<op>current|list|frame)/?$', PictureHandler),
     (
         r'^/picture/(?P<camera_id>\d+)/(?P<op>download|preview|delete)/(?P<filename>.+?)/?$',

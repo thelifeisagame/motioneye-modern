@@ -14,6 +14,7 @@
 {% block script %}
     {{super()}}
     <script defer src="{{static_path}}js/ui.js?v={{version}}"></script>
+    <script defer src="{{static_path}}js/webrtc.js?v={{version}}"></script>
     <script defer src="{{static_path}}js/main.js?v={{version}}"></script>
     {% if frame %}
         <script defer src="{{static_path}}js/frame.js?v={{version}}"></script>
@@ -184,6 +185,19 @@
                                 </div>
                             </td>
                             <td><span class="help-mark" title="{{ _("Auto-generated secret for this motionEye server. Copy this value into the Remote Secret field when adding this server as a remote camera on another motionEye server.") }}">?</span></td>
+                        </tr>
+                        <tr class="settings-item">
+                            <td colspan="100"><div class="settings-item-separator"></div></td>
+                        </tr>
+                        <tr class="settings-item" strip="true">
+                            <td class="settings-item-label"><span class="settings-item-label">go2rtc URL</span></td>
+                            <td class="settings-item-value"><input type="text" autocapitalize="none" class="styled general main-config" id="go2rtcUrlEntry" placeholder="http://192.168.1.10:1984"></td>
+                            <td><span class="help-mark" title="URL de votre serveur go2rtc (ex: http://192.168.1.10:1984). Utilisé pour diffuser les caméras en WebRTC faible latence.">?</span></td>
+                        </tr>
+                        <tr class="settings-item">
+                            <td class="settings-item-label"></td>
+                            <td class="settings-item-value"><div class="button normal-button test-button" id="testGo2rtcButton">Tester go2rtc</div></td>
+                            <td><span class="help-mark" title="Vérifie la connexion au serveur go2rtc et liste les flux disponibles.">?</span></td>
                         </tr>
                         <tr class="settings-item">
                             <td colspan="100"><div class="settings-item-separator"></div></td>
@@ -734,6 +748,29 @@
                                 </div>
                             </td>
                             <td><span class="help-mark" title="{{ _("URL kiu provizas minimuman HTML-dokumenton enhavantan la kameraan kadron, preta por esti enigita") }}">?</span></td>
+                        </tr>
+                    </table>
+
+                    <!-- WebRTC (go2rtc) -->
+                    <div class="settings-section-title" id="go2rtcSectionDiv">
+                        <input type="checkbox" class="styled section go2rtc camera-config" id="go2rtcEnabledSwitch">
+                        <span class="help-mark" title="Active la diffusion WebRTC ultra-faible latence via votre serveur go2rtc pour cette caméra (avec bascule automatique sur MJPEG en cas de panne).">?</span>
+                        <a class="settings-section-title">WebRTC (go2rtc)</a>
+                        <span class="minimize"></span>
+                    </div>
+                    <table class="settings">
+                        <tr class="settings-item" required="true" strip="true" depends="go2rtcEnabled">
+                            <td class="settings-item-label"><span class="settings-item-label">Flux go2rtc</span></td>
+                            <td class="settings-item-value">
+                                <input type="text" autocapitalize="none" class="styled go2rtc camera-config" id="go2rtcStreamEntry" list="go2rtcStreamsList" placeholder="nom_du_flux">
+                                <datalist id="go2rtcStreamsList"></datalist>
+                            </td>
+                            <td><span class="help-mark" title="Nom exact du flux configuré dans votre fichier go2rtc.yaml (ex: entree, jardin).">?</span></td>
+                        </tr>
+                        <tr class="settings-item" depends="go2rtcEnabled">
+                            <td class="settings-item-label"></td>
+                            <td class="settings-item-value"><div class="button normal-button test-button" id="fetchGo2rtcStreamsButton">Choisir un flux go2rtc</div></td>
+                            <td><span class="help-mark" title="Interroge votre serveur go2rtc pour sélectionner un flux existant.">?</span></td>
                         </tr>
                     </table>
 

@@ -3,6 +3,7 @@
 Ce fork de **motionEye** inclut :
 - Une **interface web modernisée** avec mode **Sombre** et **Clair** (sélecteur dans la barre supérieure).
 - La **réorganisation de l'ordre des caméras** par **glisser-déposer** ou **flèches gauche/droite**, **sauvegardée côté serveur** dans `motion.conf` (`@camera_order`) afin que tous vos appareils partagent le même ordre (et inclus automatiquement dans les sauvegardes/restaurations).
+- La **prise en charge WebRTC via go2rtc** (serveur externe) avec proxy de signalisation intégré (zéro problème CORS / HTTPS / reverse proxy), détection automatique des flux go2rtc, contrôle audio (muet / son) et **bascule automatique sur MJPEG** en cas d'indisponibilité.
 - Un workflow **GitHub Actions** prêt à publier automatiquement l'image Docker multi-arch (`amd64` / `arm64`) sur **GitHub Container Registry (GHCR)**.
 - Un **template XML Unraid** et un `docker-compose.yml` prêts à l'emploi.
 
@@ -59,7 +60,19 @@ Utilisez directement [`docker/docker-compose.yml`](docker/docker-compose.yml) (d
 
 ---
 
-## 3. Mise à jour future
+## 3. Configurer WebRTC avec votre conteneur go2rtc sur Unraid
+
+1. Dans motionEye, ouvrez le menu **Paramètres** (icône menu en haut à gauche) → **Paramètres généraux**.
+2. Dans **go2rtc URL**, saisissez l'adresse de votre serveur go2rtc (ex. `http://192.168.1.10:1984` ou `http://go2rtc:1984` si les deux conteneurs partagent un réseau Docker personnalisé).
+3. Cliquez sur **Tester go2rtc** pour vérifier la connexion et voir les flux détectés, puis cliquez sur **Appliquer**.
+4. Sélectionnez une caméra, ouvrez la section **WebRTC (go2rtc)**, activez l'interrupteur, puis cliquez sur **Choisir un flux go2rtc** (ou tapez le nom exact du flux dans `go2rtc.yaml`) et cliquez sur **Appliquer**.
+5. La caméra passe immédiatement en **WebRTC** (badge vert `WebRTC` + bouton son/muet si la caméra a un flux audio). Si go2rtc devient injoignable, motionEye bascule automatiquement sur le flux MJPEG classique et retente WebRTC en arrière-plan.
+
+> **Astuce réseau Unraid :** vérifiez que le port WebRTC de votre conteneur **go2rtc** (`8555` TCP/UDP) est bien exposé (ou que go2rtc tourne en mode `Host` / avec `webrtc.candidates` configuré dans `go2rtc.yaml`) afin que votre navigateur puisse établir la connexion média directe.
+
+---
+
+## 4. Mise à jour future
 
 Chaque `git push` sur `main` reconstruit automatiquement l'image `:latest` sur GHCR.
 Dans Unraid, il suffit de cliquer sur **Check for Updates** puis **Apply Update** sur le conteneur.

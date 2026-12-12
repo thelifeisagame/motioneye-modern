@@ -425,6 +425,7 @@ def get_main(as_lines: bool = False) -> dict | list:
             '@relay_secret',
             '@client_secret',
             '@camera_order',
+            '@go2rtc_url',
         ],
     )
 
@@ -529,6 +530,16 @@ def _camera_config_file_id(name: str) -> float:
     # the camera id in a "camera" line of motion.conf, other names go last
     _match = match(r'^camera-(\d+)\.conf$', name)
     return int(_match.group(1)) if _match else float('inf')
+
+
+def get_go2rtc_url() -> str:
+    """Return the normalized global go2rtc base URL from motion.conf."""
+    config_file_path = os.path.join(settings.CONF_PATH, _MAIN_CONFIG_FILE_NAME)
+    if _main_config_cache is None and not os.path.exists(config_file_path):
+        return ''
+
+    url = str(get_main().get('@go2rtc_url', '') or '').strip().rstrip('/')
+    return url
 
 
 def get_camera_order() -> list[int]:
@@ -743,6 +754,7 @@ def get_camera(camera_id: int, as_lines: bool = False) -> dict | list:
             '@storage_device',
             '@upload_server',
             '@upload_username',
+            '@go2rtc_stream',
             '@upload_password',
             '@upload_endpoint_url',
             '@upload_access_key',
@@ -1153,6 +1165,9 @@ def main_ui_to_dict(ui: dict) -> dict:
     if ui.get('lang') is not None:
         data['@lang'] = ui['lang']
 
+    if 'go2rtc_url' in ui:
+        data['@go2rtc_url'] = str(ui.get('go2rtc_url') or '').strip().rstrip('/')
+
     return data
 
 
@@ -1175,6 +1190,7 @@ def main_dict_to_ui(data: dict) -> dict:
         ui['normal_password'] = ''
 
     ui['_client_secret'] = data.get('@client_secret', '')
+    ui['go2rtc_url'] = str(data.get('@go2rtc_url', '') or '').strip().rstrip('/')
 
     return ui
 
@@ -1342,6 +1358,10 @@ def motion_camera_ui_to_dict(ui: dict, prev_config: dict | None = None) -> dict:
             ui['streaming_auth_mode'], 0
         ),
         'stream_authentication': '',
+        '@go2rtc_enabled': input_or_stored(ui, 'go2rtc_enabled', prev_config, False),
+        '@go2rtc_stream': str(
+            input_or_stored(ui, 'go2rtc_stream', prev_config, '') or ''
+        ).strip(),
         '@lang': main_config['@lang'],
         # still images
         'picture_output': False,
@@ -2006,6 +2026,8 @@ def motion_camera_dict_to_ui(data: dict) -> dict:
             cast(int, data.get('stream_auth_method')), 'disabled'
         ),
         'streaming_motion': int(data['stream_motion']),
+        'go2rtc_enabled': bool(data.get('@go2rtc_enabled', False)),
+        'go2rtc_stream': str(data.get('@go2rtc_stream', '') or '').strip(),
         # still images
         'still_images': False,
         'capture_mode': 'motion-triggered',
@@ -2467,6 +2489,10 @@ def simple_mjpeg_camera_ui_to_dict(ui: dict, prev_config: dict | None = None):
         'camera_name': ui['name'],
         '@enabled': ui['enabled'],
         '@admin_only': input_or_stored(ui, 'admin_only', prev_config, False),
+        '@go2rtc_enabled': input_or_stored(ui, 'go2rtc_enabled', prev_config, False),
+        '@go2rtc_stream': str(
+            input_or_stored(ui, 'go2rtc_stream', prev_config, '') or ''
+        ).strip(),
     }
 
     prev_config.update(data)
@@ -2482,6 +2508,8 @@ def simple_mjpeg_camera_dict_to_ui(data: dict) -> dict:
         'proto': 'mjpeg',
         'url': data['@url'],
         'admin_only': data.get('@admin_only', False),
+        'go2rtc_enabled': bool(data.get('@go2rtc_enabled', False)),
+        'go2rtc_stream': str(data.get('@go2rtc_stream', '') or '').strip(),
     }
 
     # action commands

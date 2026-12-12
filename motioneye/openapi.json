@@ -749,6 +749,146 @@
         }
       }
     },
+    "/webrtc/streams/": {
+      "get": {
+        "summary": "List available go2rtc streams",
+        "tags": [
+          "Cameras"
+        ],
+        "description": "Queries the configured go2rtc server (`/api/streams`) and returns the list of available stream names.\n\n**Requires the admin.**",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional go2rtc base URL to test instead of the saved setting."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stream list or connection error payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "streams": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid go2rtc URL.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/webrtc/{camera_id}/offer/": {
+      "post": {
+        "summary": "Exchange WebRTC SDP offer/answer via go2rtc",
+        "tags": [
+          "Cameras"
+        ],
+        "description": "Proxies a browser WebRTC SDP offer to the configured go2rtc server for the given camera and returns the SDP answer.",
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sdp"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "example": "offer"
+                  },
+                  "sdp": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SDP answer returned by go2rtc.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "example": "answer"
+                    },
+                    "sdp": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "WebRTC not enabled/configured or invalid offer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Camera not found."
+          },
+          "502": {
+            "description": "go2rtc server unreachable or rejected the offer."
+          }
+        }
+      }
+    },
     "/config/{camera_id}/get/": {
       "get": {
         "summary": "Get a camera's settings",

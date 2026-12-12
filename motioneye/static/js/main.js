@@ -530,6 +530,25 @@ function initUI() {
 
         return true;
     });
+    makeCustomValidator($('#go2rtcUrlEntry'), function (value) {
+        value = String(value || '').trim();
+        if (!value) {
+            return true;
+        }
+        if (!/^https?:\/\/.+/.test(value)) {
+            return 'URL go2rtc invalide (doit commencer par http:// ou https://)';
+        }
+        return true;
+    });
+    makeCustomValidator($('#go2rtcStreamEntry'), function (value) {
+        if (!$('#go2rtcEnabledSwitch')[0].checked) {
+            return true;
+        }
+        if (!String(value || '').trim()) {
+            return i18n.gettext("Ĉi tiu kampo estas deviga");
+        }
+        return true;
+    });
     makeCustomValidator($('#deviceNameEntry'), function (value) {
         if (!value) {
             return i18n.gettext("Ĉi tiu kampo estas deviga");
@@ -1150,7 +1169,7 @@ function updateLayout() {
         /* the border and padding of a frame around its image, the same for all frames,
          * whatever the aspect ratio of their image, but in em, hence measured */
         let frame = frames.first();
-        let image = frame.find('img.camera');
+        let image = frame.hasClass('webrtc-active') ? frame.find('video.camera-webrtc') : frame.find('img.camera');
         let paddingHeight = (frame.outerHeight(true) - image.height()) || 0;
         let paddingWidth = (frame.outerWidth(true) - image.width()) || 0;
 
@@ -1601,6 +1620,11 @@ function updateConfigUI() {
         $('#textOverlayEnabledSwitch').parent().next('table.settings').find('tr.settings-item').each(markHideLogic);
     }
 
+    /* go2rtc WebRTC switch */
+    if (!$('#go2rtcEnabledSwitch').get(0).checked) {
+        $('#go2rtcEnabledSwitch').parent().next('table.settings').find('tr.settings-item').each(markHideLogic);
+    }
+
     /* still images switch */
     if (!$('#stillImagesEnabledSwitch').get(0).checked) {
         $('#stillImagesEnabledSwitch').parent().next('table.settings').find('tr.settings-item').each(markHideLogic);
@@ -1909,7 +1933,8 @@ function mainUi2Dict() {
     var dict = {
         'admin_username': $('#adminUsernameEntry').val(),
         'normal_username': $('#normalUsernameEntry').val(),
-        'lang': $('#langSelect').val()
+        'lang': $('#langSelect').val(),
+        'go2rtc_url': $('#go2rtcUrlEntry').val().trim()
     };
 
     if ($('#adminPasswordEntry').val() !== '*****') {
@@ -1946,6 +1971,7 @@ function dict2MainUi(dict) {
     $('#normalPasswordEntry').val('normal_password' in dict ? dict['normal_password'] : '*****');
 
     $('#clientSecretEntry').val(dict['_client_secret'] || '');
+    $('#go2rtcUrlEntry').val(dict['go2rtc_url'] || '');
 
     updateConfigUI();
 }
@@ -2052,6 +2078,10 @@ function cameraUi2Dict() {
         'streaming_auth_mode': $('#streamingAuthModeSelect').val() || 'disabled', /* compatibility with old motion */
         'streaming_username': $('#streamingUsernameEntry').val(),
         'streaming_motion': $('#streamingMotion')[0].checked,
+
+        /* go2rtc WebRTC */
+        'go2rtc_enabled': $('#go2rtcEnabledSwitch')[0].checked,
+        'go2rtc_stream': $('#go2rtcStreamEntry').val().trim(),
 
         /* still images */
         'still_images': $('#stillImagesEnabledSwitch')[0].checked,
@@ -2410,6 +2440,10 @@ function dict2CameraUi(dict) {
     $('#streamingSnapshotUrlHtml').data('url', snapshotUrl); markHideIfNull(!snapshotUrl, 'streamingSnapshotUrlHtml');
     $('#streamingMjpgUrlHtml').data('url', mjpgUrl); markHideIfNull(!mjpgUrl, 'streamingMjpgUrlHtml');
     $('#streamingEmbedUrlHtml').data('url', embedUrl); markHideIfNull(!embedUrl, 'streamingEmbedUrlHtml');
+
+    /* go2rtc WebRTC */
+    $('#go2rtcEnabledSwitch')[0].checked = Boolean(dict['go2rtc_enabled']); markHideIfNull('go2rtc_enabled', 'go2rtcEnabledSwitch');
+    $('#go2rtcStreamEntry').val(dict['go2rtc_stream'] || ''); markHideIfNull('go2rtc_stream', 'go2rtcStreamEntry');
 
     /* still images */
     $('#stillImagesEnabledSwitch')[0].checked = dict['still_images']; markHideIfNull('still_images', 'stillImagesEnabledSwitch');
@@ -4993,6 +5027,7 @@ function addCameraFrameUi(cameraConfig) {
                 '<div class="camera-container">' +
                     '<div class="camera-placeholder"><img class="no-camera" src="' + staticPath + 'img/no-camera.svg"></div>' +
                     '<img class="camera">' +
+                    '<video class="camera-webrtc" autoplay playsinline muted></video>' +
                     '<div class="camera-progress"><img class="camera-progress"></div>' +
                 '</div>' +
                 '<div class="camera-reorder-bar">' +
@@ -5011,12 +5046,16 @@ function addCameraFrameUi(cameraConfig) {
                     '<div class="camera-overlay-top">' +
                         '<div class="camera-top-row">' +
                             '<div class="camera-info">' +
-                                '<div class="camera-name"><span class="camera-name"></span></div>' +
+                                '<div class="camera-name"><span class="camera-name"></span><span class="camera-stream-badge"></span></div>' +
                                 '<div class="camera-fps">' +
                                     '<span class="camera-fps" title="streaming/capture frame rate"></span>' +
                                 '</div>' +
                             '</div>' +
                             '<div class="camera-top-buttons">' +
+                                '<div class="button icon camera-top-button mouse-effect audio-toggle" title="Activer/couper le son">' +
+                                    '<svg class="camera-top-svg icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>' +
+                                    '<svg class="camera-top-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>' +
+                                '</div>' +
                                 '<div class="button icon camera-top-button mouse-effect full-screen" title="' + i18n.gettext("montru ĉi tiun fotilon plenekranan") +'"></div>' +
                                 '<div class="button icon camera-top-button mouse-effect multi-camera" title="' + i18n.gettext("montri ĉiujn fotilojn") +'"></div>' +
                                 '<div class="button icon camera-top-button mouse-effect single-camera" title="' + i18n.gettext("montru nur ĉi tiun fotilon") +'"></div>' +
@@ -5103,6 +5142,9 @@ function addCameraFrameUi(cameraConfig) {
     var cameraPlaceholder = cameraFrameDiv.find('div.camera-placeholder');
     var cameraProgress = cameraFrameDiv.find('div.camera-progress');
     var cameraImg = cameraFrameDiv.find('img.camera');
+    var cameraVideo = cameraFrameDiv.find('video.camera-webrtc');
+    var streamBadge = cameraFrameDiv.find('span.camera-stream-badge');
+    var audioToggleButton = cameraFrameDiv.find('div.camera-top-button.audio-toggle');
     var progressImg = cameraFrameDiv.find('img.camera-progress');
 
     /* no configure button unless admin */
@@ -5125,6 +5167,51 @@ function addCameraFrameUi(cameraConfig) {
     cameraImg.on('click', function () {
         showCameraOverlay();
     });
+    cameraVideo.on('click', function () {
+        showCameraOverlay();
+    });
+
+    /* go2rtc WebRTC session with automatic MJPEG fallback */
+    if (cameraConfig['go2rtc_enabled'] && window.MotionEyeWebRTC) {
+        var webrtcSession = window.MotionEyeWebRTC.create(cameraFrameDiv[0], cameraConfig, {
+            basePath: basePath,
+            onActive: function () {
+                cameraFrameDiv.addClass('webrtc-active');
+                cameraProgress.removeClass('visible');
+                cameraPlaceholder.css('opacity', '0');
+                streamBadge.removeClass('fallback').addClass('webrtc').text('WebRTC');
+                cameraFpsSpan.text('WebRTC');
+                updateLayout();
+            },
+            onFallback: function () {
+                cameraFrameDiv.removeClass('webrtc-active');
+                streamBadge.removeClass('webrtc').addClass('fallback').text('MJPEG');
+                audioToggleButton.removeClass('visible unmuted');
+                updateLayout();
+            },
+            onDimensions: function (w, h) {
+                cameraImg[0]._naturalWidth = w;
+                cameraImg[0]._naturalHeight = h;
+                cameraVideo.css('aspect-ratio', w + ' / ' + h);
+                updateLayout();
+            },
+            onFps: function (fps) {
+                cameraFpsSpan.text(fps.toFixed(1) + ' fps');
+            },
+            onAudioState: function (hasAudio, muted) {
+                audioToggleButton.toggleClass('visible', Boolean(hasAudio) && cameraFrameDiv.hasClass('webrtc-active'));
+                audioToggleButton.toggleClass('unmuted', !muted);
+            }
+        });
+
+        audioToggleButton.on('click', function (e) {
+            e.stopPropagation();
+            webrtcSession.toggleMute();
+            return false;
+        });
+
+        webrtcSession.start();
+    }
 
     cameraOverlay.on('click', function () {
         hideCameraOverlay();
@@ -5552,6 +5639,11 @@ function recreateCameraFrames(cameras) {
         cameras = cameras.filter(function (camera) {return camera.enabled;});
         var i, camera;
 
+        /* stop any active WebRTC streams before rebuilding frames */
+        if (window.MotionEyeWebRTC) {
+            window.MotionEyeWebRTC.detachAll(getPageContainer()[0]);
+        }
+
         /* remove everything on the page */
         getPageContainer().children().remove();
 
@@ -5829,6 +5921,10 @@ function refreshCameraFrames() {
     }
 
     cameraFrames.each(function () {
+        if (this._webrtc && this._webrtc.isActive()) {
+            return; /* WebRTC stream is active; skip MJPEG polling */
+        }
+
         if (!this.img) {
             this.img = $(this).find('img.camera')[0];
             if (this.config['proto'] == 'mjpeg') {
@@ -5884,6 +5980,11 @@ function checkCameraErrors() {
     var now = new Date().getTime();
 
     cameraImgs.each(function () {
+        var frameEl = $(this).closest('div.camera-frame')[0];
+        if (frameEl && frameEl._webrtc && frameEl._webrtc.isActive()) {
+            return;
+        }
+
         if (this.complete === true && this.naturalWidth === 0 && !this.error && this.src) {
             $(this).trigger('error');
         }
@@ -5999,6 +6100,78 @@ $(document).ready(function () {
         cameraOrder.sort(function (a, b) {return a - b;});
         reorderCameraFrames();
         persistCameraOrder();
+    });
+
+    /* go2rtc test & stream picker handlers */
+    function fetchGo2rtcStreams(customUrl, onResult) {
+        var endpoint = basePath + 'webrtc/streams/';
+        if (customUrl) {
+            endpoint += '?url=' + encodeURIComponent(customUrl);
+        }
+        ajax('GET', endpoint, null, function (data) {
+            if (data == null || data.error) {
+                onResult(null, (data && data.error) || 'Impossible de contacter go2rtc');
+                return;
+            }
+            var streams = Array.isArray(data.streams) ? data.streams : [];
+            var datalist = $('#go2rtcStreamsList');
+            datalist.empty();
+            streams.forEach(function (name) {
+                datalist.append($('<option>').attr('value', name));
+            });
+            onResult(streams, null);
+        });
+    }
+
+    $('#testGo2rtcButton').on('click', function () {
+        var url = $('#go2rtcUrlEntry').val().trim();
+        if (!url) {
+            showErrorMessage('Veuillez saisir l\'URL de votre serveur go2rtc (ex: http://192.168.1.10:1984)');
+            return;
+        }
+        fetchGo2rtcStreams(url, function (streams, err) {
+            if (err) {
+                showErrorMessage('go2rtc : ' + err);
+            }
+            else if (streams.length === 0) {
+                showPopupMessage('go2rtc connecté (aucun flux configuré pour le moment)', 'info');
+            }
+            else {
+                showPopupMessage('go2rtc connecté — ' + streams.length + ' flux : ' + streams.slice(0, 6).join(', '), 'info');
+            }
+        });
+    });
+
+    $('#fetchGo2rtcStreamsButton').on('click', function () {
+        var url = $('#go2rtcUrlEntry').val().trim();
+        fetchGo2rtcStreams(url || null, function (streams, err) {
+            if (err) {
+                showErrorMessage('go2rtc : ' + err);
+                return;
+            }
+            if (!streams.length) {
+                showPopupMessage('Aucun flux détecté sur le serveur go2rtc', 'info');
+                return;
+            }
+            var select = $('<select class="styled"></select>');
+            var current = $('#go2rtcStreamEntry').val().trim();
+            streams.forEach(function (name) {
+                var opt = $('<option></option>').val(name).text(name);
+                if (name === current) {
+                    opt.prop('selected', true);
+                }
+                select.append(opt);
+            });
+            var content = $('<div class="go2rtc-picker-dialog"></div>').append(select);
+            runModalDialog({
+                title: 'Sélectionner un flux go2rtc',
+                content: content,
+                buttons: 'okcancel',
+                onOk: function () {
+                    $('#go2rtcStreamEntry').val(select.val()).trigger('change');
+                }
+            });
+        });
     });
 
     initUI();

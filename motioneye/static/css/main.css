@@ -1387,6 +1387,91 @@ div.camera-top-button.multi-camera {
     background-position: -600% 0;
 }
 
+div.camera-top-button.audio-toggle {
+    background-image: none;
+    color: #f8fafc;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+div.camera-top-button.audio-toggle.visible {
+    display: inline-flex;
+}
+
+div.camera-top-button.audio-toggle.unmuted {
+    color: var(--accent-hover);
+}
+
+div.camera-top-button.audio-toggle .icon-sound-on {
+    display: none;
+}
+
+div.camera-top-button.audio-toggle.unmuted .icon-sound-on {
+    display: block;
+}
+
+div.camera-top-button.audio-toggle.unmuted .icon-sound-off {
+    display: none;
+}
+
+svg.camera-top-svg {
+    width: 17px;
+    height: 17px;
+}
+
+span.camera-stream-badge {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    margin-left: 8px;
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+}
+
+span.camera-stream-badge.webrtc {
+    display: inline-flex;
+    background-color: rgba(16, 185, 129, 0.22);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+span.camera-stream-badge.webrtc::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #10b981;
+}
+
+span.camera-stream-badge.fallback {
+    display: inline-flex;
+    background-color: rgba(245, 158, 11, 0.2);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+video.camera-webrtc {
+    display: none;
+    position: relative;
+    width: 100%;
+    background-color: #090d14;
+    object-fit: contain;
+}
+
+div.camera-frame.webrtc-active video.camera-webrtc {
+    display: block;
+}
+
+div.camera-frame.webrtc-active img.camera {
+    display: none;
+}
+
 
     /* camera reorder controls (drag & drop + prev/next buttons) */
 

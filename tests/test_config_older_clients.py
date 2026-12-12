@@ -161,6 +161,8 @@ _NOT_FORWARDED = {
     'web_hook_storage_verify': False,
     'motion_event_button': True,
     'motion_detection_button': True,
+    'go2rtc_enabled': True,
+    'go2rtc_stream': 'front_cam',
 }
 # what the camera answer carries besides settings
 _NOT_SETTINGS = {
