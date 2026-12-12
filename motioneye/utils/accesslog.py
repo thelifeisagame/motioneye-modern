@@ -19,6 +19,7 @@ import logging
 import os
 import threading
 from datetime import datetime
+from time import monotonic
 from typing import Any
 
 from tornado.httputil import HTTPServerRequest
@@ -28,7 +29,9 @@ from motioneye import settings
 _LOG_FILE_NAME = 'observer_access.jsonl'
 _MAX_ENTRIES = 500
 _MAX_UA_LEN = 300
+_VISIT_COOLDOWN_SECONDS = 10.0
 _lock = threading.Lock()
+_last_visit: dict[tuple[str, str], float] = {}
 
 
 def get_log_path() -> str:
@@ -180,10 +183,47 @@ def read_observer_logs(limit: int = _MAX_ENTRIES) -> list[dict[str, Any]]:
     return entries
 
 
+def reset_visit_cooldown() -> None:
+    """Clear in-memory visit deduplication state (used by tests and log clear)."""
+    with _lock:
+        _last_visit.clear()
+
+
+def record_observer_visit(
+    request: HTTPServerRequest,
+    username: str,
+    resolved_ip: str | None = None,
+    cooldown_seconds: float = _VISIT_COOLDOWN_SECONDS,
+) -> dict[str, Any] | None:
+    """Record a site access by an already-authenticated observer (deduped over a short window)."""
+    ip, _ = extract_client_ips(request, resolved_ip=resolved_ip)
+    ua = str(request.headers.get('User-Agent') or '').strip()[:_MAX_UA_LEN]
+    key = (ip, ua)
+    now_mono = monotonic()
+
+    with _lock:
+        prev = _last_visit.get(key)
+        if prev is not None and (now_mono - prev) < cooldown_seconds:
+            return None
+        _last_visit[key] = now_mono
+        if len(_last_visit) > _MAX_ENTRIES:
+            oldest_key = min(_last_visit, key=_last_visit.__getitem__)
+            _last_visit.pop(oldest_key, None)
+
+    return record_observer_login(
+        request,
+        username=username,
+        status='visit',
+        remember=None,
+        resolved_ip=resolved_ip,
+    )
+
+
 def clear_observer_logs() -> None:
     """Truncate the observer access log file."""
     path = get_log_path()
     with _lock:
+        _last_visit.clear()
         if os.path.exists(path):
             try:
                 os.remove(path)

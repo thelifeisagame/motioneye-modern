@@ -1624,6 +1624,12 @@ span.observer-log-status.success {
     color: var(--success-text);
 }
 
+span.observer-log-status.visit {
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent);
+    color: var(--accent-hover);
+}
+
 span.observer-log-status.failed {
     background-color: var(--danger-soft);
     border: 1px solid var(--danger);

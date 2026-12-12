@@ -6242,10 +6242,11 @@ $(document).ready(function () {
         var countSpan = $('<span class="observer-logs-count"></span>');
 
         var filterAll = $('<div class="button observer-log-btn active">Tous</div>');
-        var filterOk = $('<div class="button observer-log-btn">Réussies</div>');
+        var filterOk = $('<div class="button observer-log-btn">Connexions</div>');
+        var filterVisit = $('<div class="button observer-log-btn">Accès</div>');
         var filterFail = $('<div class="button observer-log-btn">Échecs</div>');
 
-        filters.append(countSpan, filterAll, filterOk, filterFail);
+        filters.append(countSpan, filterAll, filterOk, filterVisit, filterFail);
 
         var refreshBtn = $('<div class="button observer-log-btn">Actualiser</div>');
         var clearBtn = $('<div class="button observer-log-btn danger">Vider</div>');
@@ -6260,6 +6261,9 @@ $(document).ready(function () {
             var filtered = allEntries.filter(function (entry) {
                 if (currentFilter === 'success') {
                     return entry.status === 'success';
+                }
+                if (currentFilter === 'visit') {
+                    return entry.status === 'visit';
                 }
                 if (currentFilter === 'failed') {
                     return entry.status === 'failed';
@@ -6304,11 +6308,20 @@ $(document).ready(function () {
                 }
 
                 var statusCell = $('<td></td>');
-                var isOk = entry.status === 'success';
+                var statusClass = 'failed';
+                var statusLabel = 'Échec';
+                if (entry.status === 'success') {
+                    statusClass = 'success';
+                    statusLabel = 'Connexion';
+                }
+                else if (entry.status === 'visit') {
+                    statusClass = 'visit';
+                    statusLabel = 'Accès';
+                }
                 statusCell.append(
                     $('<span class="observer-log-status"></span>')
-                        .addClass(isOk ? 'success' : 'failed')
-                        .text(isOk ? 'OK' : 'Échec')
+                        .addClass(statusClass)
+                        .text(statusLabel)
                 );
 
                 var userCell = $('<td></td>').text(entry.username || '-');
@@ -6367,6 +6380,7 @@ $(document).ready(function () {
 
         filterAll.on('click', function () { setFilter('all', filterAll); });
         filterOk.on('click', function () { setFilter('success', filterOk); });
+        filterVisit.on('click', function () { setFilter('visit', filterVisit); });
         filterFail.on('click', function () { setFilter('failed', filterFail); });
         refreshBtn.on('click', loadEntries);
 

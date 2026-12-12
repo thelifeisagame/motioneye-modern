@@ -15,14 +15,27 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from motioneye import motionctl, settings, update, utils
+from motioneye import config, motionctl, settings, update, utils
 from motioneye.handlers.base import BaseHandler
+from motioneye.handlers.login import get_login_address
+from motioneye.utils import accesslog
 
 __all__ = ('MainHandler',)
 
 
 class MainHandler(BaseHandler):
     def get(self) -> None:
+        if self.current_user == 'normal':
+            try:
+                username = config.get_main().get('@normal_username') or 'normal'
+            except Exception:
+                username = 'normal'
+            accesslog.record_observer_visit(
+                self.request,
+                username=username,
+                resolved_ip=get_login_address(self.request),
+            )
+
         motion_info = motionctl.find_motion()
         os_version = update.get_os_version()
 

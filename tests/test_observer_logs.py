@@ -65,6 +65,7 @@ class ObserverLogHandlerTest(HandlerTestCase):
         settings.CONF_PATH = self.temp_dir.name
         config.invalidate()
         _failed_logins.clear()
+        accesslog.reset_visit_cooldown()
 
         motion_conf = os.path.join(self.temp_dir.name, 'motion.conf')
         with open(motion_conf, 'w') as f:
@@ -157,3 +158,48 @@ class ObserverLogHandlerTest(HandlerTestCase):
         self.assertEqual(200, clear_resp.code)
         after_resp = self.fetch('/logs/observer/', headers={'Cookie': admin_cookie})
         self.assertEqual(0, json.loads(after_resp.body)['count'])
+
+    def test_already_logged_in_observer_visit_is_recorded_and_deduped(self):
+        import gettext
+
+        orig_trad = settings.traduction
+        settings.traduction = gettext.NullTranslations()
+        try:
+            normal_cookie = self.make_session_cookie('normal')
+            admin_cookie = self.make_session_cookie('admin')
+
+            # Admin visiting / should NOT be logged
+            r_admin = self.fetch('/', headers={'Cookie': admin_cookie})
+            self.assertEqual(200, r_admin.code)
+            self.assertEqual(0, len(accesslog.read_observer_logs()))
+
+            # Observer visiting / SHOULD be logged as 'visit'
+            r_obs1 = self.fetch(
+                '/',
+                headers={
+                    'Cookie': normal_cookie,
+                    'User-Agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0.0.0 Mobile',
+                    'CF-Connecting-IP': '91.160.12.34',
+                },
+            )
+            self.assertEqual(200, r_obs1.code)
+
+            # Immediate duplicate within cooldown should be deduped
+            r_obs2 = self.fetch(
+                '/',
+                headers={
+                    'Cookie': normal_cookie,
+                    'User-Agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0.0.0 Mobile',
+                    'CF-Connecting-IP': '91.160.12.34',
+                },
+            )
+            self.assertEqual(200, r_obs2.code)
+
+            entries = accesslog.read_observer_logs()
+            self.assertEqual(1, len(entries))
+            self.assertEqual('visit', entries[0]['status'])
+            self.assertEqual('viewer', entries[0]['username'])
+            self.assertEqual('91.160.12.34', entries[0]['ip'])
+            self.assertEqual('Chrome / Android', entries[0]['device'])
+        finally:
+            settings.traduction = orig_trad

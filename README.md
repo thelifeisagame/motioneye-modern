@@ -33,10 +33,10 @@
   3. **MJPEG natif** si go2rtc est indisponible, avec reconnexion automatique en arrière-plan.
 - **Contrôle audio** (bouton son/muet sur chaque caméra dotée d'une piste audio) et arrêt du polling MJPEG redondant lorsque go2rtc est actif.
 
-### Journal de connexion Observateur (Admin uniquement)
-- **Suivi persistant des connexions** de l'utilisateur *Observateur* (réussies et échouées) enregistré dans `/etc/motioneye/observer_access.jsonl` (conservé après redémarrage/mise à jour Docker).
-- **Informations collectées** : date, heure, statut (`OK` / `Échec`), nom d'utilisateur, adresse IP réelle (avec prise en charge des reverse proxies `X-Forwarded-For` / `X-Real-IP` / `CF-Connecting-IP`), résumé navigateur/OS, langue et `User-Agent` complet.
-- **Strictement réservé à l'administrateur** : accessible en un clic depuis l'icône horloge dans l'en-tête ou via *Paramètres généraux → Journal Observateur* (filtres Tous / Réussies / Échecs, actualisation et suppression ; bloqué en `403` pour l'observateur).
+### Journal d'accès & connexion Observateur (Admin uniquement)
+- **Suivi persistant** de chaque connexion (*Connexion* / *Échec*) ET de chaque ouverture du site (*Accès*) par un utilisateur *Observateur* déjà connecté, enregistré dans `/etc/motioneye/observer_access.jsonl` (conservé après redémarrage/mise à jour Docker).
+- **Informations collectées** : date, heure, type d'événement (`Connexion` / `Accès` / `Échec`), nom d'utilisateur, adresse IP réelle (avec prise en charge des reverse proxies `X-Forwarded-For` / `X-Real-IP` / `CF-Connecting-IP`), résumé navigateur/OS, langue et `User-Agent` complet.
+- **Strictement réservé à l'administrateur** : accessible en un clic depuis l'icône horloge dans l'en-tête ou via *Paramètres généraux → Journal Observateur* (filtres Tous / Connexions / Accès / Échecs, actualisation et suppression ; bloqué en `403` pour l'observateur).
 
 ### Valeurs par défaut optimisées à l'ajout d'une caméra
 - **Détection de mouvement désactivée par défaut** (`@motion_detection off` / `pause on`) lors de l'ajout d'une nouvelle caméra (vos caméras déjà configurées ne sont pas modifiées).
