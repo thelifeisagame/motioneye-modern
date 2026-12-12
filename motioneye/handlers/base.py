@@ -53,6 +53,8 @@ def _compute_asset_version() -> str:
         'js/ui.js',
         'js/webrtc.js',
         'js/main.js',
+        'img/motioneye-logo.svg',
+        'img/motioneye-icon.svg',
     ):
         path = os.path.join(settings.STATIC_PATH, rel)
         try:

@@ -65,6 +65,29 @@ class CameraOrderConfigTest(TestCase):
         self.assertEqual([3, 1], config.get_camera_order())
         self.assertEqual([3, 1], config.get_camera_ids())
 
+    def test_add_camera_disables_motion_detection_by_default(self):
+        with (
+            patch('builtins._', side_effect=lambda s: s, create=True),
+            patch('motioneye.motionctl.is_motion_pre42', return_value=False),
+            patch('motioneye.motionctl.is_motion_post43', return_value=True),
+            patch('motioneye.settings.MEDIA_PATH', self.temp_dir.name),
+        ):
+            cam = config.add_camera(
+                {
+                    'proto': 'netcam',
+                    'scheme': 'http',
+                    'host': '192.168.1.50',
+                    'port': '80',
+                    'path': '/stream',
+                    'url': 'http://192.168.1.50/stream',
+                    'username': '',
+                    'password': '',
+                    'name': 'Entree',
+                }
+            )
+        self.assertFalse(cam['@motion_detection'])
+        self.assertTrue(cam['pause'])
+
 
 class CameraOrderHandlerTest(HandlerTestCase):
     handler_cls = ConfigHandler

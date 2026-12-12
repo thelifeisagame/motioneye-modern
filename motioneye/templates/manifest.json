@@ -4,10 +4,10 @@
     "name": "motionEye",
     "description": "A free video surveillance software.",
     "version": "{{version}}",
-    "theme_color": "#414141",
-    "background_color": "#414141",
+    "theme_color": "#0d1014",
+    "background_color": "#0d1014",
     "icons": [
-        {"src": "{{static_path}}img/motioneye-icon.svg?v={{version}}", "sizes": "any"}
+        {"src": "{{static_path}}img/motioneye-icon.svg?v={{asset_version|default(version)}}", "sizes": "any"}
     ],
     "start_url": ".",
     "display": "standalone"

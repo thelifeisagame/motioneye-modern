@@ -6,15 +6,15 @@
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="mobile-web-app-capable" content="yes">
             <meta name="apple-mobile-web-app-capable" content="yes">
-            <meta name="theme-color" content="#0f1522">
+            <meta name="theme-color" content="#0d1014">
             <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         {% endblock %}
         <title>{% block title %}{% endblock %}</title>
         <script src="{{static_path}}js/theme.js?v={{asset_version|default(version)}}"></script>
         {% block style %}
-            <link rel="shortcut icon" href="{{static_path}}img/motioneye-logo.svg">
-            <link rel="apple-touch-icon" href="{{static_path}}img/motioneye-logo.svg">
-            <link rel="manifest" href="{{static_path}}../manifest.json?v={{version}}">
+            <link rel="shortcut icon" href="{{static_path}}img/motioneye-icon.svg?v={{asset_version|default(version)}}">
+            <link rel="apple-touch-icon" href="{{static_path}}img/motioneye-icon.svg?v={{asset_version|default(version)}}">
+            <link rel="manifest" href="{{static_path}}../manifest.json?v={{asset_version|default(version)}}">
         {% endblock %}
         {% block script %}
             <script defer src="{{static_path}}js/jquery.min.js?v={{asset_version|default(version)}}"></script>

@@ -1091,6 +1091,7 @@ def add_camera(device_details: dict) -> dict:
         camera_config['@url'] = device_details['url']
 
     if utils.is_local_motion_camera(camera_config):
+        camera_config.setdefault('@motion_detection', False)
         _set_default_motion_camera(camera_id, camera_config)
 
         # go through the config conversion functions back and forth once

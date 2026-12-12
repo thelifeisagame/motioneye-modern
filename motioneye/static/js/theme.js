@@ -22,7 +22,7 @@
 
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
-            meta.setAttribute('content', resolved === 'light' ? '#ffffff' : '#0f1522');
+            meta.setAttribute('content', resolved === 'light' ? '#ffffff' : '#0d1014');
         }
 
         var btn = document.getElementById('themeToggleButton');

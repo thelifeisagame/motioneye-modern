@@ -88,7 +88,7 @@
                 </div>
                 <div class="logo">
                     <a href="">
-                        <span class="logo-badge"><img class="logo" src="{{static_path}}img/motioneye-logo.svg" alt="motionEye"></span>
+                        <span class="logo-badge"><img class="logo" src="{{static_path}}img/motioneye-logo.svg?v={{asset_version|default(version)}}" alt="motionEye"></span>
                         <span class="logo">motionEye</span>
                     </a>
                 </div>
@@ -1386,7 +1386,7 @@
                 </form>
             </div>
         </div>
-        <img class="background-logo" src="{{static_path}}img/motioneye-logo.svg">
+        <img class="background-logo" src="{{static_path}}img/motioneye-logo.svg?v={{asset_version|default(version)}}" alt="">
         <div class="reorder-banner hidden" id="reorderBanner">
             <div class="reorder-banner-info">
                 <svg class="reorder-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1405,9 +1405,6 @@
             </div>
         </div>
         <div class="page-container"></div>
-        <div class="footer">
-            <div class="copyright-note">copyright &copy; <a href="https://github.com/orgs/motioneye-project/people" target="_blank" rel="noopener">The motionEye Team</a></div>
-        </div>
     </div>
     {% else %}
         <div class="camera-frame" id="camera{{camera_id}}"

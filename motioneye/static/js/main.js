@@ -1174,9 +1174,9 @@ function updateLayout() {
         let paddingWidth = (frame.outerWidth(true) - image.width()) || 0;
 
         /* the available window height */
-        let heightOffset = 12; /* some padding */
+        let heightOffset = 10; /* some padding */
         if (!fullScreenMode && !isSingleView()) {
-            heightOffset += 56; /* top bar */
+            heightOffset += 50; /* top bar */
         }
         let windowHeight = $(window).height() - heightOffset;
 
@@ -1190,7 +1190,7 @@ function updateLayout() {
         let maxWidth = windowWidth;
         let pageContainer = getPageContainer();
         if (pageContainer.hasClass('stretched') && windowWidth > 1200) {
-            maxWidth -= 440; /* opened settings drawer occupies 440px */
+            maxWidth -= 420; /* opened settings drawer occupies 420px */
         }
         if (width > maxWidth) {
             width = ''; /* page container width already at its maximum */
