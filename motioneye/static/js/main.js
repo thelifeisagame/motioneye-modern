@@ -6014,6 +6014,7 @@ function doAuth() {
         success: function(data) {
             if (data.user) {
                 window.userType = data.user;
+                $('body').toggleClass('admin', isAdmin());
                 if (!frame) {
                     fetchCurrentConfig(endProgress);
                 }
@@ -6222,6 +6223,179 @@ $(document).ready(function () {
             });
         });
     });
+
+    $('#observerLogsButton, #observerLogsHeaderButton').on('click', function () {
+        if (!isAdmin()) {
+            return;
+        }
+        runObserverLogsDialog();
+    });
+
+    function runObserverLogsDialog() {
+        var allEntries = [];
+        var currentFilter = 'all';
+
+        var dialog = $('<div class="observer-logs-dialog"></div>');
+        var toolbar = $('<div class="observer-logs-toolbar"></div>');
+        var filters = $('<div class="observer-logs-filters"></div>');
+        var actions = $('<div class="observer-logs-actions"></div>');
+        var countSpan = $('<span class="observer-logs-count"></span>');
+
+        var filterAll = $('<div class="button observer-log-btn active">Tous</div>');
+        var filterOk = $('<div class="button observer-log-btn">Réussies</div>');
+        var filterFail = $('<div class="button observer-log-btn">Échecs</div>');
+
+        filters.append(countSpan, filterAll, filterOk, filterFail);
+
+        var refreshBtn = $('<div class="button observer-log-btn">Actualiser</div>');
+        var clearBtn = $('<div class="button observer-log-btn danger">Vider</div>');
+        actions.append(refreshBtn, clearBtn);
+
+        toolbar.append(filters, actions);
+
+        var tableWrap = $('<div class="observer-logs-table-wrap"></div>');
+        dialog.append(toolbar, tableWrap);
+
+        function renderEntries() {
+            var filtered = allEntries.filter(function (entry) {
+                if (currentFilter === 'success') {
+                    return entry.status === 'success';
+                }
+                if (currentFilter === 'failed') {
+                    return entry.status === 'failed';
+                }
+                return true;
+            });
+
+            countSpan.text(filtered.length + ' entrée' + (filtered.length > 1 ? 's' : ''));
+            tableWrap.empty();
+
+            if (!filtered.length) {
+                tableWrap.append(
+                    $('<div class="observer-logs-empty"></div>').text(
+                        allEntries.length
+                            ? 'Aucune entrée pour ce filtre.'
+                            : 'Aucune connexion observateur enregistrée pour le moment.'
+                    )
+                );
+                updateModalDialogPosition();
+                return;
+            }
+
+            var table = $('<table class="observer-logs-table"></table>');
+            table.append(
+                '<thead><tr>' +
+                    '<th>Date / Heure</th>' +
+                    '<th>Statut</th>' +
+                    '<th>Utilisateur</th>' +
+                    '<th>Adresse IP</th>' +
+                    '<th>Appareil / User-Agent</th>' +
+                '</tr></thead>'
+            );
+            var tbody = $('<tbody></tbody>');
+
+            filtered.forEach(function (entry) {
+                var tr = $('<tr></tr>');
+
+                var dtCell = $('<td class="observer-log-datetime"></td>');
+                dtCell.text((entry.date || '') + ' ' + (entry.time || ''));
+                if (entry.timestamp) {
+                    dtCell.attr('title', entry.timestamp);
+                }
+
+                var statusCell = $('<td></td>');
+                var isOk = entry.status === 'success';
+                statusCell.append(
+                    $('<span class="observer-log-status"></span>')
+                        .addClass(isOk ? 'success' : 'failed')
+                        .text(isOk ? 'OK' : 'Échec')
+                );
+
+                var userCell = $('<td></td>').text(entry.username || '-');
+
+                var ipCell = $('<td class="observer-log-ip"></td>');
+                ipCell.append($('<div></div>').text(entry.ip || 'unknown'));
+                if (entry.proxy_ip) {
+                    ipCell.append($('<div class="observer-log-proxy"></div>').text('via ' + entry.proxy_ip));
+                }
+
+                var uaCell = $('<td></td>');
+                var deviceLine = entry.device || 'Inconnu';
+                if (entry.language) {
+                    deviceLine += ' (' + entry.language + ')';
+                }
+                uaCell.append($('<div class="observer-log-device"></div>').text(deviceLine));
+                if (entry.user_agent) {
+                    uaCell.append(
+                        $('<div class="observer-log-ua"></div>')
+                            .text(entry.user_agent)
+                            .attr('title', entry.user_agent)
+                    );
+                }
+
+                tr.append(dtCell, statusCell, userCell, ipCell, uaCell);
+                tbody.append(tr);
+            });
+
+            table.append(tbody);
+            tableWrap.append(table);
+            updateModalDialogPosition();
+        }
+
+        function loadEntries() {
+            tableWrap.html('<div class="observer-logs-empty">Chargement...</div>');
+            ajax('GET', basePath + 'logs/observer/', null, function (data) {
+                if (data == null || data.error) {
+                    tableWrap.empty().append(
+                        $('<div class="observer-logs-empty"></div>').text(
+                            (data && data.error) || 'Impossible de charger le journal.'
+                        )
+                    );
+                    return;
+                }
+                allEntries = Array.isArray(data.entries) ? data.entries : [];
+                renderEntries();
+            });
+        }
+
+        function setFilter(filterName, activeBtn) {
+            currentFilter = filterName;
+            filters.find('.observer-log-btn').removeClass('active');
+            activeBtn.addClass('active');
+            renderEntries();
+        }
+
+        filterAll.on('click', function () { setFilter('all', filterAll); });
+        filterOk.on('click', function () { setFilter('success', filterOk); });
+        filterFail.on('click', function () { setFilter('failed', filterFail); });
+        refreshBtn.on('click', loadEntries);
+
+        clearBtn.on('click', function () {
+            if (!allEntries.length) {
+                return;
+            }
+            runConfirmDialog(
+                'Vider tout le journal des connexions Observateur ?',
+                function () {
+                    ajax('POST', basePath + 'logs/observer/', {'action': 'clear'}, function (data) {
+                        if (data && !data.error) {
+                            allEntries = [];
+                            renderEntries();
+                            showPopupMessage('Journal Observateur vidé', 'info');
+                        }
+                    });
+                },
+                {stack: true}
+            );
+        });
+
+        runModalDialog({
+            title: 'Journal des connexions Observateur',
+            closeButton: true,
+            content: dialog,
+            onShow: loadEntries
+        });
+    }
 
     initUI();
     beginProgress();

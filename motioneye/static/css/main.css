@@ -162,11 +162,16 @@ div.header-actions {
     flex-shrink: 0;
 }
 
+body:not(.admin) .admin-only-control {
+    display: none !important;
+}
+
 div.button.icon.settings-button,
 div.button.icon.logout-button,
 div.button.icon.rem-camera-button,
 div.button.icon.theme-toggle-button,
-div.button.icon.reorder-button {
+div.button.icon.reorder-button,
+div.button.icon.observer-logs-button {
     height: 32px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border-default);
@@ -181,7 +186,8 @@ div.button.icon.settings-button,
 div.button.icon.logout-button,
 div.button.icon.rem-camera-button,
 div.button.icon.theme-toggle-button,
-div.button.icon.reorder-button {
+div.button.icon.reorder-button,
+div.button.icon.observer-logs-button {
     width: 32px;
     padding: 0;
 }
@@ -189,7 +195,8 @@ div.button.icon.reorder-button {
 div.button.icon.settings-button:hover,
 div.button.icon.logout-button:hover,
 div.button.icon.theme-toggle-button:hover,
-div.button.icon.reorder-button:hover {
+div.button.icon.reorder-button:hover,
+div.button.icon.observer-logs-button:hover {
     background-color: var(--bg-surface-3);
     border-color: var(--border-strong);
     color: var(--accent-hover);
@@ -1471,6 +1478,178 @@ div.go2rtc-test-status.error {
     background-color: var(--danger-soft);
     border: 1px solid var(--danger);
     color: var(--danger-hover);
+}
+
+
+    /* observer access logs dialog */
+
+div.observer-logs-dialog {
+    width: min(86vw, 860px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+div.observer-logs-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+div.observer-logs-filters,
+div.observer-logs-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+span.observer-logs-count {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin-right: 4px;
+}
+
+div.observer-log-btn {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-surface-2);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+div.observer-log-btn:hover {
+    background-color: var(--bg-surface-3);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+div.observer-log-btn.active {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-on-accent);
+}
+
+div.observer-log-btn.danger {
+    color: var(--danger-hover);
+    border-color: var(--danger);
+    background-color: var(--danger-soft);
+}
+
+div.observer-log-btn.danger:hover {
+    background-color: var(--danger);
+    color: #ffffff;
+}
+
+div.observer-logs-table-wrap {
+    max-height: 58vh;
+    overflow: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-surface);
+}
+
+table.observer-logs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    text-align: left;
+}
+
+table.observer-logs-table th {
+    position: sticky;
+    top: 0;
+    background-color: var(--bg-surface-2);
+    color: var(--text-secondary);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-default);
+    white-space: nowrap;
+}
+
+table.observer-logs-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+    color: var(--text-primary);
+}
+
+table.observer-logs-table tbody tr:hover {
+    background-color: var(--bg-surface-2);
+}
+
+td.observer-log-datetime {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    white-space: nowrap;
+    color: var(--text-primary);
+}
+
+td.observer-log-ip {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+div.observer-log-proxy {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+span.observer-log-status {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+span.observer-log-status.success {
+    background-color: var(--success-soft);
+    border: 1px solid var(--success);
+    color: var(--success-text);
+}
+
+span.observer-log-status.failed {
+    background-color: var(--danger-soft);
+    border: 1px solid var(--danger);
+    color: var(--danger-hover);
+}
+
+div.observer-log-device {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+div.observer-log-ua {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    max-width: 360px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 2px;
+}
+
+div.observer-logs-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
 }
 
 video.camera-webrtc {

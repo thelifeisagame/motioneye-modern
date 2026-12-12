@@ -32,6 +32,7 @@ from tornado.web import Application
 from motioneye import config, migration, settings, template
 from motioneye.controls import smbctl, v4l2ctl
 from motioneye.handlers.action import ActionHandler
+from motioneye.handlers.accesslog import ObserverLogHandler
 from motioneye.handlers.base import ManifestHandler, NotFoundHandler, StaticHandler
 from motioneye.handlers.config import ConfigHandler
 from motioneye.handlers.log import LogHandler
@@ -195,6 +196,7 @@ handler_mapping: Sequence[tuple] = [
     (r'^/config/(?P<op>add|list|backup|restore|reorder)/?$', ConfigHandler),
     (r'^/webrtc/streams/?$', WebRtcHandler),
     (r'^/webrtc/(?P<camera_id>\d+)/(?P<op>offer|stream)/?$', WebRtcHandler),
+    (r'^/logs/observer/?$', ObserverLogHandler),
     (r'^/picture/(?P<camera_id>\d+)/(?P<op>current|list|frame)/?$', PictureHandler),
     (
         r'^/picture/(?P<camera_id>\d+)/(?P<op>download|preview|delete)/(?P<filename>.+?)/?$',

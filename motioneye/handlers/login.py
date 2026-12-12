@@ -32,6 +32,7 @@ from tornado.httputil import HTTPServerRequest
 from motioneye import config
 from motioneye.handlers.base import BaseHandler, create_session, session_expiry_seconds
 from motioneye.settings import TRUSTED_PROXIES
+from motioneye.utils import accesslog
 from motioneye.utils.authstate import (
     PasswordHashState,
     build_password_hash_state,
@@ -237,9 +238,17 @@ class LoginHandler(BaseHandler):
             self.finish_json({'error': 'invalid credentials'})
             return
 
+        resolved_ip = get_login_address(self.request)
         try:
             if hash_type == 'argon2':
                 if not verify_argon2_password(stored_hash, password):
+                    if user_type == 'normal':
+                        accesslog.record_observer_login(
+                            self.request,
+                            username,
+                            status='failed',
+                            resolved_ip=resolved_ip,
+                        )
                     self.set_status(401)
                     self.finish_json({'error': 'invalid credentials'})
                     return
@@ -248,6 +257,13 @@ class LoginHandler(BaseHandler):
                 if password != stored_hash and not verify_legacy_sha1_password(
                     stored_hash, password
                 ):
+                    if user_type == 'normal':
+                        accesslog.record_observer_login(
+                            self.request,
+                            username,
+                            status='failed',
+                            resolved_ip=resolved_ip,
+                        )
                     self.set_status(401)
                     self.finish_json({'error': 'invalid credentials'})
                     return
@@ -261,6 +277,13 @@ class LoginHandler(BaseHandler):
 
             elif hash_type == 'missing':
                 if password != '':
+                    if user_type == 'normal':
+                        accesslog.record_observer_login(
+                            self.request,
+                            username,
+                            status='failed',
+                            resolved_ip=resolved_ip,
+                        )
                     self.set_status(401)
                     self.finish_json({'error': 'invalid credentials'})
                     return
@@ -298,6 +321,15 @@ class LoginHandler(BaseHandler):
             # Lax: Strict causes problems on phones with PWAs
             samesite='Lax',
         )
+
+        if user_type == 'normal':
+            accesslog.record_observer_login(
+                self.request,
+                username,
+                status='success',
+                remember=remember_me,
+                resolved_ip=resolved_ip,
+            )
 
         response: dict[str, Any] = {'user': user_type}
 
