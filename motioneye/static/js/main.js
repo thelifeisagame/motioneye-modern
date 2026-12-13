@@ -27,6 +27,8 @@ var layoutColumns = 1;
 var chosenLayoutColumns = null; /* null: from the window width */
 var fitFramesVertically = false;
 var cameraOrder = []; /* camera IDs in layout order */
+var serverCameraOrder = []; /* camera IDs in server-configured order */
+var localCameraOrder = null; /* non-admin per-browser custom camera order override */
 var layoutRows = 1;
 var modalContainer = null;
 var cameraFramesCached = null;
@@ -1847,7 +1849,7 @@ function prefsUi2Dict() {
         'layout_rows': parseInt($('#layoutRowsSlider').val()),
         'framerate_factor': $('#framerateDimmerSlider').val() / 100,
         'resolution_factor': $('#resolutionDimmerSlider').val() / 100,
-        'camera_order': cameraOrder
+        'camera_order': localCameraOrder
     };
     if (chosenLayoutColumns) {
         dict['layout_columns'] = chosenLayoutColumns;
@@ -1861,7 +1863,10 @@ function dict2PrefsUi(dict) {
     $('#layoutRowsSlider').val(dict['layout_rows']);
     $('#framerateDimmerSlider').val(dict['framerate_factor'] * 100);
     $('#resolutionDimmerSlider').val(dict['resolution_factor'] * 100);
-    cameraOrder = dict['camera_order'] || [];
+    localCameraOrder = (Array.isArray(dict['camera_order']) && dict['camera_order'].length)
+        ? dict['camera_order'].slice()
+        : null;
+    cameraOrder = localCameraOrder ? localCameraOrder.slice() : [];
     chosenLayoutColumns = dict['layout_columns'] >= 1 && dict['layout_columns'] <= 4 ? dict['layout_columns'] : null;
 
     updateConfigUI();
@@ -1891,7 +1896,7 @@ var DEFAULT_PREFS = {
     'layout_rows': 1,
     'framerate_factor': 1,
     'resolution_factor': 1,
-    'camera_order': []
+    'camera_order': null
 };
 
 function loadPrefs() {
@@ -3505,7 +3510,30 @@ function updateCameraOrder(cameras) {
     }
 
     var serverIds = cameras.map(function (camera) {return camera.id;});
-    cameraOrder = serverIds.slice();
+    serverCameraOrder = serverIds.slice();
+
+    if (!isAdmin() && Array.isArray(localCameraOrder) && localCameraOrder.length) {
+        var serverByKey = {};
+        serverIds.forEach(function (id) {
+            serverByKey[String(id)] = id;
+        });
+
+        var known = [];
+        localCameraOrder.forEach(function (id) {
+            var key = String(id);
+            if (Object.prototype.hasOwnProperty.call(serverByKey, key) && known.indexOf(serverByKey[key]) < 0) {
+                known.push(serverByKey[key]);
+            }
+        });
+
+        cameraOrder = known.concat(serverIds.filter(function (id) {
+            return known.indexOf(id) < 0;
+        }));
+        localCameraOrder = cameraOrder.slice();
+    }
+    else {
+        cameraOrder = serverIds.slice();
+    }
 }
 
 function syncCameraSelectOrder() {
@@ -3584,19 +3612,25 @@ function setReorderMode(enabled) {
 }
 
 function persistCameraOrder() {
-    savePrefs();
     syncCameraSelectOrder();
 
     if (isAdmin()) {
+        localCameraOrder = null;
+        savePrefs();
         ajax('POST', basePath + 'config/reorder/', {'camera_order': cameraOrder}, function (data) {
             if (data == null || data.error) {
                 showErrorMessage(data && data.error);
             }
             else if (Array.isArray(data.camera_order)) {
+                serverCameraOrder = data.camera_order.slice();
                 cameraOrder = data.camera_order.slice();
-                savePrefs();
+                syncCameraSelectOrder();
             }
         });
+    }
+    else {
+        localCameraOrder = cameraOrder.slice();
+        savePrefs();
     }
 }
 
@@ -5269,7 +5303,11 @@ function addCameraFrameUi(cameraConfig) {
     });
 
     /* camera frame reordering by drag & drop */
-    cameraFrameDiv[0].querySelector('.move-camera').onpointerdown = function (e) {
+    var moveCameraHandle = cameraFrameDiv[0].querySelector('.move-camera');
+    moveCameraHandle.addEventListener('dragstart', function (e) {
+        e.preventDefault();
+    });
+    moveCameraHandle.onpointerdown = function (e) {
         if (!e.isPrimary || e.button !== 0) {
             return;
         }
@@ -5281,6 +5319,7 @@ function addCameraFrameUi(cameraConfig) {
         var lastY = e.clientY; /* last pointer y position */
         var currentTargetId = null; /* ID of the frame currently under the pointer */
         var moved = false; /* whether the order changed */
+        var finished = false;
         var pointerEvents = ['pointermove', 'pointerup', 'pointercancel'];
         sourceFrame.classList.add('dragging');
         e.preventDefault();
@@ -5302,6 +5341,24 @@ function addCameraFrameUi(cameraConfig) {
         function onScroll() {
             rebase();
             positionGhost();
+        }
+
+        /* remove drag listeners, reset styling, and persist if order changed */
+        function finishDrag() {
+            if (finished) {
+                return;
+            }
+            finished = true;
+
+            pointerEvents.forEach(function (type) {window.removeEventListener(type, onPointerEvent);});
+            window.removeEventListener('scroll', onScroll, true);
+            window.removeEventListener('blur', finishDrag);
+            sourceFrame.classList.remove('dragging');
+            sourceFrame.style.transform = '';
+
+            if (moved) {
+                persistCameraOrder();
+            }
         }
 
         /* update or finish the active drag */
@@ -5340,20 +5397,13 @@ function addCameraFrameUi(cameraConfig) {
                 return;
             }
 
-            /* remove drag listeners and reset the frame's drag styling */
-            pointerEvents.forEach(function (type) {document.removeEventListener(type, onPointerEvent);});
-            window.removeEventListener('scroll', onScroll, true);
-            sourceFrame.classList.remove('dragging');
-            sourceFrame.style.transform = '';
-
-            if (moved) {
-                persistCameraOrder();
-            }
+            finishDrag();
         }
 
-        /* document receives bubbled events after re-appending the dragged frame */
-        pointerEvents.forEach(function (type) {document.addEventListener(type, onPointerEvent);});
+        /* window receives events even after re-appending the dragged frame or leaving viewport */
+        pointerEvents.forEach(function (type) {window.addEventListener(type, onPointerEvent);});
         window.addEventListener('scroll', onScroll, true);
+        window.addEventListener('blur', finishDrag);
     };
 
     /* any top button exits reorder mode */
@@ -6106,9 +6156,20 @@ $(document).ready(function () {
         setReorderMode(false);
     });
     $('#reorderResetButton').on('click', function () {
-        cameraOrder.sort(function (a, b) {return a - b;});
-        reorderCameraFrames();
-        persistCameraOrder();
+        if (isAdmin()) {
+            cameraOrder.sort(function (a, b) {return a - b;});
+            reorderCameraFrames();
+            persistCameraOrder();
+        }
+        else {
+            localCameraOrder = null;
+            cameraOrder = serverCameraOrder.length
+                ? serverCameraOrder.slice()
+                : cameraOrder.slice().sort(function (a, b) {return a - b;});
+            reorderCameraFrames();
+            savePrefs();
+            syncCameraSelectOrder();
+        }
     });
 
     /* go2rtc test & stream picker handlers */
