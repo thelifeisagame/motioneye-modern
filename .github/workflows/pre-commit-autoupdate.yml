@@ -2,14 +2,13 @@ name: pre-commit-autoupdate
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: 42 15 * * *
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
+  contents: write
   pull-requests: write
 
 jobs:
@@ -18,9 +17,8 @@ jobs:
     steps:
     - uses: actions/checkout@v7
       with:
-        ref: dev
-        # https://github.com/peter-evans/create-pull-request/issues/48
-        token: ${{ secrets.GH_PAT }}
+        ref: main
+        token: ${{ secrets.GH_PAT || github.token }}
     - uses: actions/setup-python@v7
       with:
         python-version: 3.x
@@ -48,5 +46,5 @@ jobs:
             git commit -m '[CI/CD] pre-commit autoupdate'
             git push origin pre-commit-autoupdate
             export GH_TOKEN='${{ github.token }}'
-            gh pr create -B dev -H pre-commit-autoupdate -f -l 'CI/CD'
+            gh pr create -B main -H pre-commit-autoupdate -f
         fi

@@ -111,7 +111,9 @@ def record_observer_login(
         now = datetime.now().astimezone()
         ip, proxy_ip = extract_client_ips(request, resolved_ip=resolved_ip)
         user_agent = str(request.headers.get('User-Agent') or '').strip()[:_MAX_UA_LEN]
-        accept_lang = str(request.headers.get('Accept-Language') or '').split(',')[0].strip()[:32]
+        accept_lang = (
+            str(request.headers.get('Accept-Language') or '').split(',')[0].strip()[:32]
+        )
 
         entry: dict[str, Any] = {
             'timestamp': now.isoformat(timespec='seconds'),

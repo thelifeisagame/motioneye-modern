@@ -31,8 +31,8 @@ from tornado.web import Application
 
 from motioneye import config, migration, settings, template
 from motioneye.controls import smbctl, v4l2ctl
-from motioneye.handlers.action import ActionHandler
 from motioneye.handlers.accesslog import ObserverLogHandler
+from motioneye.handlers.action import ActionHandler
 from motioneye.handlers.base import ManifestHandler, NotFoundHandler, StaticHandler
 from motioneye.handlers.config import ConfigHandler
 from motioneye.handlers.log import LogHandler

@@ -99,8 +99,8 @@ def get_session_cookie_name(handler: RequestHandler | None = None) -> str:
             seed = f'{secret}:{host}' if host else secret
             suffix = hashlib.sha256(seed.encode('utf-8')).hexdigest()[:10]
             return f'user_{suffix}'
-    except Exception:
-        pass
+    except Exception as e:
+        logging.debug('could not derive scoped session cookie name: %s', e)
     return 'user'
 
 
@@ -212,7 +212,7 @@ class BaseHandler(RequestHandler):
         if argument is def_:
             # try to find it in json body
             data = self.get_json()
-            if isinstance(data, dict):
+            if data:
                 argument = data.get(name, def_)
 
             if argument is def_:

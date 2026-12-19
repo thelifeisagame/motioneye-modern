@@ -1132,13 +1132,9 @@ def rem_camera(camera_id: int) -> None:
     cameras = [t for t in cameras if t != camera_config_name]
 
     main_config['camera'] = cameras
-    if '@camera_order' in main_config and main_config['@camera_order']:
-        remaining_order = [
-            cid for cid in get_camera_order() if cid != camera_id
-        ]
-        main_config['@camera_order'] = ','.join(
-            str(cid) for cid in remaining_order
-        )
+    if main_config.get('@camera_order'):
+        remaining_order = [cid for cid in get_camera_order() if cid != camera_id]
+        main_config['@camera_order'] = ','.join(str(cid) for cid in remaining_order)
 
     set_main(main_config)
 

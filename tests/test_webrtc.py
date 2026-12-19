@@ -119,8 +119,13 @@ class WebRtcHandlerTest(HandlerTestCase):
         mock_client.fetch = AsyncMock(return_value=fake_resp)
 
         with (
-            patch('motioneye.config.get_go2rtc_url', return_value='http://192.168.1.10:1984'),
-            patch('motioneye.handlers.webrtc.AsyncHTTPClient', return_value=mock_client),
+            patch(
+                'motioneye.config.get_go2rtc_url',
+                return_value='http://192.168.1.10:1984',
+            ),
+            patch(
+                'motioneye.handlers.webrtc.AsyncHTTPClient', return_value=mock_client
+            ),
         ):
             response = self.fetch('/webrtc/streams/', headers={'Cookie': cookie})
 
@@ -158,7 +163,9 @@ class WebRtcHandlerTest(HandlerTestCase):
         _FAKE_CAMERA_CONFIG['@go2rtc_stream'] = 'entree'
         cookie = self.make_session_cookie('normal')
 
-        with patch('motioneye.config.get_go2rtc_url', return_value='http://192.168.1.10:1984'):
+        with patch(
+            'motioneye.config.get_go2rtc_url', return_value='http://192.168.1.10:1984'
+        ):
             response = self.fetch(
                 '/webrtc/1/offer/',
                 method='POST',
@@ -183,13 +190,20 @@ class WebRtcHandlerTest(HandlerTestCase):
         mock_client.fetch = AsyncMock(return_value=fake_resp)
 
         with (
-            patch('motioneye.config.get_go2rtc_url', return_value='http://192.168.1.10:1984'),
-            patch('motioneye.handlers.webrtc.AsyncHTTPClient', return_value=mock_client),
+            patch(
+                'motioneye.config.get_go2rtc_url',
+                return_value='http://192.168.1.10:1984',
+            ),
+            patch(
+                'motioneye.handlers.webrtc.AsyncHTTPClient', return_value=mock_client
+            ),
         ):
             response = self.fetch(
                 '/webrtc/1/offer/',
                 method='POST',
-                body=json.dumps({'type': 'offer', 'sdp': 'v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\n'}),
+                body=json.dumps(
+                    {'type': 'offer', 'sdp': 'v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\n'}
+                ),
                 headers={'Cookie': cookie, 'Content-Type': 'application/json'},
             )
 
@@ -199,7 +213,9 @@ class WebRtcHandlerTest(HandlerTestCase):
         self.assertIn('v=0', body['sdp'])
 
         called_req = mock_client.fetch.call_args[0][0]
-        self.assertEqual('http://192.168.1.10:1984/api/webrtc?src=entree', called_req.url)
+        self.assertEqual(
+            'http://192.168.1.10:1984/api/webrtc?src=entree', called_req.url
+        )
         self.assertEqual('POST', called_req.method)
         self.assertEqual('application/sdp', called_req.headers['Content-Type'])
 
@@ -235,7 +251,10 @@ class WebRtcHandlerTest(HandlerTestCase):
             _FAKE_CAMERA_CONFIG['@go2rtc_stream'] = 'entree'
             cookie = self.make_session_cookie('normal')
 
-            with patch('motioneye.config.get_go2rtc_url', return_value=f'http://127.0.0.1:{port}'):
+            with patch(
+                'motioneye.config.get_go2rtc_url',
+                return_value=f'http://127.0.0.1:{port}',
+            ):
                 response = self.fetch('/webrtc/1/stream/', headers={'Cookie': cookie})
 
             self.assertEqual(200, response.code)

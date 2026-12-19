@@ -39,7 +39,11 @@ def _validate_go2rtc_url(raw_url: str) -> str:
         return ''
 
     parsed = urlparse(url)
-    if parsed.scheme not in ('http', 'https') or not parsed.netloc or not parsed.hostname:
+    if (
+        parsed.scheme not in ('http', 'https')
+        or not parsed.netloc
+        or not parsed.hostname
+    ):
         raise HTTPError(400, 'invalid go2rtc URL (must start with http:// or https://)')
 
     return url
@@ -80,8 +84,8 @@ class WebRtcHandler(BaseHandler):
             self._upstream_writer = None
             try:
                 writer.close()
-            except Exception:
-                pass
+            except Exception as e:
+                logging.debug('closing go2rtc writer failed: %s', e)
 
     def _authorize_camera_go2rtc(self, camera_id: int) -> tuple[str, str]:
         if camera_id not in config.get_camera_ids():
@@ -168,7 +172,7 @@ class WebRtcHandler(BaseHandler):
             self.finish_json({'error': 'unexpected streams format from go2rtc'})
             return
 
-        streams = sorted(str(name) for name in payload.keys())
+        streams = sorted(str(name) for name in payload)
         self.finish_json({'streams': streams, 'count': len(streams)})
 
     @BaseHandler.auth()
@@ -182,7 +186,9 @@ class WebRtcHandler(BaseHandler):
         base_path = parsed.path.rstrip('/')
         req_path = f'{base_path}/api/stream.mp4?src={quote(stream_name, safe="")}'
 
-        logging.debug(f'proxying go2rtc MP4 stream for camera {camera_id} from {host}:{port}{req_path}')
+        logging.debug(
+            f'proxying go2rtc MP4 stream for camera {camera_id} from {host}:{port}{req_path}'
+        )
 
         try:
             ssl_ctx = ssl.create_default_context() if use_ssl else None
@@ -204,23 +210,31 @@ class WebRtcHandler(BaseHandler):
                 'Connection: close',
             ]
             if parsed.username is not None:
-                creds = f'{parsed.username}:{parsed.password or ""}'.encode('utf-8')
+                creds = f'{parsed.username}:{parsed.password or ""}'.encode()
                 b64 = base64.b64encode(creds).decode('ascii')
                 headers.append(f'Authorization: Basic {b64}')
             raw_req = ('\r\n'.join(headers) + '\r\n\r\n').encode('utf-8')
             writer.write(raw_req)
             await writer.drain()
 
-            status_line = await asyncio.wait_for(reader.readline(), timeout=_GO2RTC_TIMEOUT)
+            status_line = await asyncio.wait_for(
+                reader.readline(), timeout=_GO2RTC_TIMEOUT
+            )
             if not status_line:
                 raise HTTPError(502, 'empty response from go2rtc')
 
-            parts = status_line.decode('latin-1', errors='replace').strip().split(' ', 2)
-            status_code = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 502
+            parts = (
+                status_line.decode('latin-1', errors='replace').strip().split(' ', 2)
+            )
+            status_code = (
+                int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 502
+            )
 
             resp_headers: dict[str, str] = {}
             while True:
-                line = await asyncio.wait_for(reader.readline(), timeout=_GO2RTC_TIMEOUT)
+                line = await asyncio.wait_for(
+                    reader.readline(), timeout=_GO2RTC_TIMEOUT
+                )
                 if not line or line in (b'\r\n', b'\n'):
                     break
                 decoded = line.decode('latin-1', errors='replace').strip()
@@ -231,7 +245,9 @@ class WebRtcHandler(BaseHandler):
             if status_code >= 400:
                 raise HTTPError(502, f'go2rtc stream returned HTTP {status_code}')
 
-            self.set_header('Content-Type', resp_headers.get('content-type', 'video/mp4'))
+            self.set_header(
+                'Content-Type', resp_headers.get('content-type', 'video/mp4')
+            )
             self.set_header('Cache-Control', 'no-store, no-cache, must-revalidate')
             self.set_header('X-Accel-Buffering', 'no')
 
@@ -253,7 +269,9 @@ class WebRtcHandler(BaseHandler):
             if not self._client_closed and not self._finished:
                 self.finish()
         except StreamClosedError:
-            logging.debug(f'client disconnected from go2rtc MP4 stream for camera {camera_id}')
+            logging.debug(
+                f'client disconnected from go2rtc MP4 stream for camera {camera_id}'
+            )
         except HTTPError:
             raise
         except Exception as e:
@@ -265,8 +283,8 @@ class WebRtcHandler(BaseHandler):
             try:
                 writer.close()
                 await writer.wait_closed()
-            except Exception:
-                pass
+            except Exception as e:
+                logging.debug('closing go2rtc stream writer failed: %s', e)
 
     @BaseHandler.auth()
     async def post(self, camera_id=None, op=None) -> None:
@@ -279,8 +297,13 @@ class WebRtcHandler(BaseHandler):
 
         # Parse incoming SDP offer (accepts JSON {"type":"offer","sdp":"..."} or raw application/sdp)
         content_type = self.request.headers.get('Content-Type', '').lower()
-        body_text = self.request.body.decode('utf-8', errors='replace') if self.request.body else ''
+        body_text = (
+            self.request.body.decode('utf-8', errors='replace')
+            if self.request.body
+            else ''
+        )
 
+        offer_sdp: object
         if 'application/sdp' in content_type or body_text.lstrip().startswith('v='):
             offer_sdp = body_text
         else:
@@ -320,7 +343,9 @@ class WebRtcHandler(BaseHandler):
             self.finish_json({'error': f'could not reach go2rtc: {response.error}'})
             return
 
-        resp_text = response.body.decode('utf-8', errors='replace') if response.body else ''
+        resp_text = (
+            response.body.decode('utf-8', errors='replace') if response.body else ''
+        )
         if response.code >= 400:
             logging.warning(
                 f'go2rtc WebRTC error for camera {cid}: HTTP {response.code} {resp_text[:200]}'

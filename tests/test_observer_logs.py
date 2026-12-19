@@ -254,9 +254,7 @@ class ObserverLogHandlerTest(HandlerTestCase):
         self.assertNotEqual(name1, name2)
 
         # Sending both scoped cookies + overwritten 'user' cookie authenticates :8765
-        both = (
-            f'{name1}={c1[name1]}; {name2}={c2[name2]}; user={c2["user"]}'
-        )
+        both = f'{name1}={c1[name1]}; {name2}={c2[name2]}; user={c2["user"]}'
         check1 = self.fetch(
             '/login/',
             headers={'Cookie': both, 'Host': '192.168.1.10:8765'},

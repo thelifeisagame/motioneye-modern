@@ -59,7 +59,7 @@ version = {attr = "motioneye.VERSION"}
 
 [tool.codespell]
 ignore-words-list = "ot"
-skip = "*.html,*.js,*.json,*.po,*.pot"
+skip = "*.html,*.js,*.json,*.po,*.pot,README.md,UNRAID.md,unraid/motioneye-modern.xml"
 
 [tool.ruff]
 builtins = ["_"]
