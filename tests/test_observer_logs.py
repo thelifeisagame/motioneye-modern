@@ -204,9 +204,19 @@ class ObserverLogHandlerTest(HandlerTestCase):
         finally:
             settings.traduction = orig_trad
 
-    def test_multi_instance_session_cookies_are_isolated_by_host_port(self):
+    @staticmethod
+    def _parse_set_cookies(response) -> dict[str, str]:
         from http.cookies import SimpleCookie
 
+        parsed: dict[str, str] = {}
+        for header in response.headers.get_list('Set-Cookie'):
+            c = SimpleCookie()
+            c.load(header)
+            for k, v in c.items():
+                parsed[k] = v.value
+        return parsed
+
+    def test_multi_instance_session_cookies_are_isolated_by_host_port(self):
         r1 = self.fetch(
             '/login/',
             method='POST',
@@ -228,26 +238,32 @@ class ObserverLogHandlerTest(HandlerTestCase):
         self.assertEqual(200, r1.code)
         self.assertEqual(200, r2.code)
 
-        c1 = SimpleCookie()
-        c1.load(r1.headers.get('Set-Cookie', ''))
-        c2 = SimpleCookie()
-        c2.load(r2.headers.get('Set-Cookie', ''))
+        c1 = self._parse_set_cookies(r1)
+        c2 = self._parse_set_cookies(r2)
 
-        name1 = next(iter(c1.keys()))
-        name2 = next(iter(c2.keys()))
-        self.assertTrue(name1.startswith('user_'))
-        self.assertTrue(name2.startswith('user_'))
+        # Standard 'user' cookie is also returned for API clients like Home Assistant
+        self.assertIn('user', c1)
+        self.assertIn('user', c2)
+
+        scoped1 = [k for k in c1 if k.startswith('user_')]
+        scoped2 = [k for k in c2 if k.startswith('user_')]
+        self.assertEqual(1, len(scoped1))
+        self.assertEqual(1, len(scoped2))
+        name1 = scoped1[0]
+        name2 = scoped2[0]
         self.assertNotEqual(name1, name2)
 
-        # Sending both cookies together authenticates cleanly on :8765
-        both = f'{name1}={c1[name1].value}; {name2}={c2[name2].value}'
+        # Sending both scoped cookies + overwritten 'user' cookie authenticates :8765
+        both = (
+            f'{name1}={c1[name1]}; {name2}={c2[name2]}; user={c2["user"]}'
+        )
         check1 = self.fetch(
             '/login/',
             headers={'Cookie': both, 'Host': '192.168.1.10:8765'},
         )
         self.assertEqual(200, check1.code)
 
-        # Logging out of :8765 only clears name1, leaving name2 untouched
+        # Logging out of :8765 clears name1 and leaves name2 + :8766's user cookie untouched
         logout1 = self.fetch(
             '/logout/',
             method='POST',
@@ -255,5 +271,63 @@ class ObserverLogHandlerTest(HandlerTestCase):
             headers={'Cookie': both, 'Host': '192.168.1.10:8765'},
         )
         self.assertEqual(200, logout1.code)
-        self.assertIn(name1 + '=', logout1.headers.get('Set-Cookie', ''))
-        self.assertNotIn(name2 + '=', logout1.headers.get('Set-Cookie', ''))
+        cleared_names = set(self._parse_set_cookies(logout1).keys())
+        self.assertIn(name1, cleared_names)
+        self.assertNotIn(name2, cleared_names)
+        self.assertNotIn('user', cleared_names)
+
+    def test_home_assistant_client_standard_user_cookie_and_null_password(self):
+        # API clients such as Home Assistant's motioneye-client only read/send
+        # the standard 'user' cookie.
+        r = self.fetch(
+            '/login',
+            method='POST',
+            body=json.dumps({'username': 'admin', 'password': 'adminpass'}),
+            headers={
+                'Content-Type': 'application/json',
+                'Host': '192.168.1.103:8765',
+            },
+        )
+        self.assertEqual(200, r.code)
+        cookies = self._parse_set_cookies(r)
+        self.assertIn('user', cookies)
+
+        # Authenticating with only the 'user' cookie works
+        check = self.fetch(
+            '/login',
+            headers={
+                'Cookie': f'user={cookies["user"]}',
+                'Host': '192.168.1.103:8765',
+            },
+        )
+        self.assertEqual(200, check.code)
+
+        # Logging out with only the 'user' cookie clears 'user' too
+        logout = self.fetch(
+            '/logout',
+            method='POST',
+            body='',
+            headers={
+                'Cookie': f'user={cookies["user"]}',
+                'Host': '192.168.1.103:8765',
+            },
+        )
+        self.assertEqual(200, logout.code)
+        self.assertIn('user', self._parse_set_cookies(logout))
+
+        # JSON null password should be treated as empty string, not fail as invalid
+        empty_pass_config = {
+            '@admin_username': 'admin',
+            '@admin_password': '',
+            '@normal_username': 'user',
+            '@normal_password': '',
+            '@client_secret': 'test-client-secret-1234',
+        }
+        with patch.object(config, '_main_config_cache', empty_pass_config):
+            r_null = self.fetch(
+                '/login',
+                method='POST',
+                body=json.dumps({'username': 'admin', 'password': None}),
+                headers={'Content-Type': 'application/json'},
+            )
+        self.assertEqual(200, r_null.code)

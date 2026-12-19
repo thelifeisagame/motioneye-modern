@@ -209,9 +209,10 @@ class LoginHandler(BaseHandler):
             )
             return
 
-        body = self.get_json() or {}
-        username: str = self.get_argument('username', body.get('username') or '')
-        password: str = self.get_argument('password', body.get('password') or '')
+        username_arg = self.get_argument('username', '')
+        password_arg = self.get_argument('password', '', strip=False)
+        username: str = '' if username_arg is None else str(username_arg)
+        password: str = '' if password_arg is None else str(password_arg)
 
         if username == '':
             self.set_status(400)
@@ -315,17 +316,22 @@ class LoginHandler(BaseHandler):
         remember_me = remember is None or str(remember).lower() in ('1', 'true', 'on')
 
         session_id = create_session(user_type)
-        self.set_signed_cookie(
-            get_session_cookie_name(self),
-            session_id,
-            expires_days=(
+        cookie_kwargs: dict[str, Any] = {
+            'expires_days': (
                 session_expiry_seconds(user_type) / 86400 if remember_me else None
             ),
-            httponly=True,
-            secure=should_use_secure_cookie(self),
+            'httponly': True,
+            'secure': should_use_secure_cookie(self),
             # Lax: Strict causes problems on phones with PWAs
-            samesite='Lax',
-        )
+            'samesite': 'Lax',
+        }
+        cookie_name = get_session_cookie_name(self)
+        self.set_signed_cookie(cookie_name, session_id, **cookie_kwargs)
+        # Also set the standard "user" cookie for API clients such as Home
+        # Assistant's motioneye-client, which explicitly reads
+        # response.cookies.get("user") after POST /login.
+        if cookie_name != 'user':
+            self.set_signed_cookie('user', session_id, **cookie_kwargs)
 
         if user_type == 'normal':
             accesslog.record_observer_login(

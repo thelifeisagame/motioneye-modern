@@ -208,11 +208,11 @@ class BaseHandler(RequestHandler):
 
     def get_argument(self, name, default=None, strip=True):
         def_ = {}
-        argument = RequestHandler.get_argument(self, name, default=def_)
+        argument = RequestHandler.get_argument(self, name, default=def_, strip=strip)
         if argument is def_:
             # try to find it in json body
             data = self.get_json()
-            if data:
+            if isinstance(data, dict):
                 argument = data.get(name, def_)
 
             if argument is def_:
